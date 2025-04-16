@@ -25,7 +25,7 @@ module HTTPX
       class << self
         def configure(klass)
           klass.plugin(:"proxy/http")
-          klass.plugin(:"proxy/https")
+          klass.plugin(:"proxy/https") if SSL::IO_LIKE_SUPPORTED
           klass.plugin(:"proxy/socks4")
           klass.plugin(:"proxy/socks5")
         end

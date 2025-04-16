@@ -4,14 +4,15 @@ require "uri"
 
 HTTP_PROXY = ENV["HTTPX_HTTP_PROXY"]
 ENV["http_proxy"] = HTTP_PROXY
-HTTPS_PROXY = ENV["HTTPX_HTTPS_PROXY"]
-ENV["https_proxy"] = HTTPS_PROXY
 NO_PROXY = ENV["HTTPBIN_NO_PROXY_HOST"]
 ENV["no_proxy"] = URI(NO_PROXY).authority
 
 require "test_helper"
 require "support/http_helpers"
 require "support/minitest_extensions"
+
+HTTPS_PROXY = HTTPX::SSL::IO_LIKE_SUPPORTED ? ENV["HTTPX_HTTPS_PROXY"] : HTTP_PROXY
+ENV["https_proxy"] = HTTPS_PROXY
 
 class EnvProxyTest < Minitest::Test
   include HTTPHelpers
@@ -44,7 +45,7 @@ class EnvProxyTest < Minitest::Test
 
       assert connections.size == 1
       connection = connections.first
-      assert HTTP_PROXY.end_with?(connection.peer.authority), "#{connection.peer.authority} not found in #{HTTP_PROXY}"
+      assert HTTPS_PROXY.end_with?(connection.peer.authority), "#{connection.peer.authority} not found in #{HTTPS_PROXY}"
     end
   end
 
@@ -81,7 +82,7 @@ class EnvProxyTest < Minitest::Test
 
       assert connections.size == 1
       connections.each do |connection|
-        assert HTTP_PROXY.end_with?(connection.peer.authority), "#{connection.peer.authority} not found in #{HTTP_PROXY}"
+        assert HTTPS_PROXY.end_with?(connection.peer.authority), "#{connection.peer.authority} not found in #{HTTPS_PROXY}"
       end
     end
   end

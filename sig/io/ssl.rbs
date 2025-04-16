@@ -6,6 +6,8 @@ module HTTPX
   class SSL < TCP
     TLS_OPTIONS: Hash[Symbol, untyped]
 
+    IO_LIKE_SUPPORTED: bool
+
     @ctx: OpenSSL::SSL::SSLContext
     @verify_hostname: bool
     @sni_hostname: String
