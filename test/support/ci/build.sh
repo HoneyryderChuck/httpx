@@ -56,6 +56,11 @@ install_gems() {
     gem install bundler -v="2.1.4" --no-doc --conservative
   fi
 
+  # TEMP: point openssl to master, until IO-like SSLSocket transport support is released
+  if [[ "$RUBY_ENGINE" = "ruby" ]] && [[ ${RUBY_VERSION:0:1} =~ ^[34]$ ]]; then
+    bundle add openssl --git=https://github.com/ruby/openssl.git --branch=master
+  fi
+
   bundle install
 }
 

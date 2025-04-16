@@ -12,6 +12,14 @@ module HTTPX
     tls_options[:verify_hostname] = true if RUBY_ENGINE == "jruby" && JOpenSSL::VERSION < "0.15.4"
     TLS_OPTIONS = tls_options.freeze
 
+    # whether OpenSSL::SSL::SSLSocket accepts IO-like objects (old openssl versions only support fd-backed IO objects).
+    IO_LIKE_SUPPORTED = begin
+      OpenSSL::SSL::SSLSocket.new(Object.new, OpenSSL::SSL::SSLContext.new)
+      true
+    rescue StandardError
+      false
+    end
+
     attr_writer :ssl_session
 
     def initialize(_, _, options)
