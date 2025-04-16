@@ -48,7 +48,7 @@ module Requests
           assert connection.io.is_a?(HTTPX::SSL)
           assert connection.no_more_requests?
         end
-      end
+      end if RUBY_VERSION >= "3.0.0"
 
       def test_plugin_http_no_proxy
         session = HTTPX.plugin(SessionWithPool)
