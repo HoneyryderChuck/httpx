@@ -21,15 +21,17 @@ module HTTPX
 
       def self.extra_options: (Options) -> (Options & _FollowRedirectsOptions)
 
-      module InstanceMethods
+      module InstanceMethods : Session
         def max_redirects: (_ToI) -> instance
+
+        private
 
         def redirect_request_headers: (redirect_request request, http_uri redirect_uri, Options & _FollowRedirectsOptions options) -> Headers
 
         def __get_location_from_response: (Response) -> http_uri
       end
 
-      module RequestMethods
+      module RequestMethods : Request
         attr_accessor root_request: (Request & RequestMethods)?
 
         @redirect_request: redirect_request

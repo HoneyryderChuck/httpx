@@ -1,7 +1,7 @@
 module HTTPX
   module Plugins
     module Query
-      module InstanceMethods
+      module InstanceMethods : Session
         def query: (uri | [uri], **untyped) -> response
                  | (_Each[uri | [uri, request_params]], **untyped) -> Array[response]
       end

@@ -21,7 +21,7 @@ module HTTPX
         def option_rate_limit_http_status_codes: (Array[int | String] value) -> Array[Integer]
       end
 
-      module InstanceMethods
+      module InstanceMethods : Session
         def rate_limit_error?: (response response, Options & _RateLimiterOptions options) -> bool
 
         def retry_after_exceeded?: (response response, Options & _RateLimiterOptions options) -> bool
