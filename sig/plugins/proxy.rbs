@@ -55,7 +55,7 @@ module HTTPX
 
       def self.extra_options: (Options) -> (Options & _ProxyOptions)
 
-      module ConnectionMethods
+      module ConnectionMethods : Connection
         @proxy_uri: generic_uri
 
         private
@@ -65,7 +65,7 @@ module HTTPX
         def proxy_connect?: () -> bool
       end
 
-      module InstanceMethods
+      module InstanceMethods : Session
         @proxy_parameters: Parameters?
 
         private

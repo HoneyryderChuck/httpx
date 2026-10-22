@@ -5,7 +5,7 @@ module HTTPX
 
       def self.extra_options: (Options) -> (Options)
 
-      module HTTP2Methods
+      module HTTP2Methods : Connection::HTTP2
         def interests: () -> io_interests?
 
         private
@@ -25,7 +25,7 @@ module HTTPX
         def wakeup: () -> void
       end
 
-      module InstanceMethods
+      module InstanceMethods : Session
         @signal: Signal
 
         private
@@ -33,7 +33,7 @@ module HTTPX
         def send_request: (Request & RequestMethods request, Selector selector, ?Options options) ?{ (Connection) -> void } -> void
       end
 
-      module RequestMethods
+      module RequestMethods : Request
         attr_writer signal: Signal?
 
         @closed: bool
@@ -54,10 +54,10 @@ module HTTPX
         def flush_chunks: () -> void
       end
 
-      module RequestBodyMethods
+      module RequestBodyMethods : Request::Body
       end
 
-      module ConnectionMethods
+      module ConnectionMethods : Connection
         attr_writer signal: Signal?
 
         @signal: Signal

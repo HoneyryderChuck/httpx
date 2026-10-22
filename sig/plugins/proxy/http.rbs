@@ -10,7 +10,7 @@ module HTTPX
           def enable_proxy_tunnel: () -> bool?
         end
 
-        module InstanceMethods
+        module InstanceMethods : Session
           def with_proxy_basic_auth: (Hash[Symbol, untyped] opts) -> instance
 
           def with_proxy_digest_auth: (Hash[Symbol, untyped] opts) -> instance
@@ -18,7 +18,7 @@ module HTTPX
           def with_proxy_ntlm_auth: (Hash[Symbol, untyped] opts) -> instance
         end
 
-        module RequestMethods
+        module RequestMethods : Request
           @proxy_forwarded: bool
 
           attr_writer proxy_forwarded: bool
@@ -26,7 +26,7 @@ module HTTPX
           def proxy_forwarded?: () -> bool
         end
 
-        module ConnectionMethods
+        module ConnectionMethods : Connection
           @tunnel_parser: Connection::HTTP1 | Connection::HTTP2
 
           def build_http_proxy_parser: () -> void
@@ -34,7 +34,7 @@ module HTTPX
           def __http_on_connect: (top, Response) ->  void
         end
 
-        module ProxyParser
+        module ProxyParser : Connection::HTTP1
         end
 
         module ConnectRequestMethods : Request
