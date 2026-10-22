@@ -102,6 +102,7 @@ module HTTPX
         end
 
         def option_grpc_deadline(value)
+          value = Float(value)
           raise TypeError, "must be positive" unless value.positive?
 
           value

@@ -9,24 +9,46 @@ module HTTPX
         def clear: () -> void
       end
 
-      interface _CacheOptions
-        def cache_key: () -> ^(cacheRequest request) -> String
+      module OptionsMethods
+        attr_reader cache_key: (^(cacheRequest) -> String)?
 
-        def cacheable_request: () -> ^(cacheRequest request) -> boolish
+        attr_reader cacheable_request: (^(cacheRequest) -> boolish)?
 
-        def cacheable_response: () -> ^(cacheRequest request, cacheResponse response) -> boolish
+        attr_reader cacheable_response: (^(cacheRequest, cacheResponse) -> boolish)?
 
-        def valid_cached_response: () -> ^(cacheRequest request, cacheResponse response) -> boolish
+        attr_reader valid_cached_response: (^(cacheRequest, cacheResponse) -> boolish)?
 
-        def response_cache_store: () -> Store
+        attr_reader response_cache_store: Store
 
-        def cache_ttl: () -> Float
+        attr_reader cache_ttl: Float
 
-        def on_cache_hit: () -> (^(cacheRequest request, cacheResponse response) -> void)?
+        attr_reader on_cache_hit: (^(cacheRequest, cacheResponse) -> void)?
 
-        def on_cache_miss: () -> (^(cacheRequest request) -> void)?
+        attr_reader on_cache_miss: (^(cacheRequest) -> void)?
 
-        def on_cache_set: () -> (^(cacheRequest request, cacheResponse response) -> void)?
+        attr_reader on_cache_set: (^(cacheRequest, cacheResponse) -> void)?
+
+        private
+
+        def option_cache_key: (^(cacheRequest) -> String) -> (^(cacheRequest) -> String)
+
+        def option_cacheable_request: (^(cacheRequest) -> boolish) -> (^(cacheRequest) -> boolish)
+
+        def option_cacheable_response: (^(cacheRequest, cacheResponse) -> boolish) -> ((^(cacheRequest, cacheResponse) -> boolish))
+
+        def option_valid_cached_response: (^(cacheRequest, cacheResponse) -> boolish) -> ((^(cacheRequest, cacheResponse) -> boolish))
+
+        def option_on_cache_hit: (^(cacheRequest, cacheResponse) -> void) -> (^(cacheRequest, cacheResponse) -> void)
+
+        def option_on_cache_miss: (^(cacheRequest) -> void) -> (^(cacheRequest) -> void)
+
+        def option_on_cache_set: (^(cacheRequest, cacheResponse) -> void) -> (^(cacheRequest, cacheResponse) -> void)
+
+        def option_response_cache_store: (:store) -> Store
+                                       | (:file_store) -> FileStore
+                                       | [T] (T & _CacheStore) -> T
+
+        def option_cache_ttl: (Numeric) -> Float
       end
 
       module InstanceMethods : Session
@@ -55,7 +77,7 @@ module HTTPX
 
       module RequestMethods : Request
         attr_accessor cached_response: cacheResponse?
-        # attr_reader options: cacheOptions
+        # attr_reader options: OptionsMethods
 
         def response_cache_key: () -> String?
       end
@@ -71,9 +93,6 @@ module HTTPX
 
         def mark_as_cached!: () -> void
       end
-
-
-      type cacheOptions = Options & _CacheOptions
 
       type cacheRequest = Request & RequestMethods
 
