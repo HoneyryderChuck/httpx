@@ -5,12 +5,19 @@ module HTTPX
 
       def self.extra_options: [T] (T & Stream::OptionsMethods options) -> T
 
+      type streamBidiOptions = Options & Stream::OptionsMethods
+      type streamBidiRequest = Request & Stream::RequestMethods & RequestMethods & Plugins::_WithOptions[streamBidiOptions]
+      type streamBidiConnection = Connection & ConnectionMethods & Plugins::_WithOptions[streamBidiOptions]
+
       module HTTP2Methods : Connection::HTTP2
         def interests: () -> io_interests?
 
         private
 
-        def end_stream?: (Request & RequestMethods request, String? next_chunk) -> void
+        # @override
+        def join_body: (::HTTP2::Stream stream, streamBidiRequest request) -> void
+
+        def end_stream?: (streamBidiRequest request, String? next_chunk) -> void
       end
 
       class Signal
@@ -25,15 +32,21 @@ module HTTPX
         def wakeup: () -> void
       end
 
-      module InstanceMethods : Stream::InstanceMethods
+      module InstanceMethods : Session, Stream::InstanceMethods
         @signal: Signal
+
+        # @override
+        def select_connection: (streamBidiConnection connection, Selector selector) -> void
+
+        # @override
+        def deselect_connection: (streamBidiConnection connection, Selector selector, ?bool cloned) -> void
 
         private
 
-        def send_request: (Request & RequestMethods request, Selector selector, ?Options options) ?{ (Connection) -> void } -> void
+        def send_request: (streamBidiRequest request, Selector selector, ?Options options) ?{ (Connection) -> void } -> void
       end
 
-      module RequestMethods : Stream::RequestMethods
+      module RequestMethods : Request, Stream::RequestMethods
         attr_writer signal: Signal?
 
         @closed: bool
@@ -49,18 +62,20 @@ module HTTPX
 
         def drain_body: () -> String?
 
+        def initialize_dup: (streamBidiRequest orig) -> void
+
         private
 
         def flush_chunks: () -> void
       end
 
-      module RequestBodyMethods : Stream::ResponseBodyMethods
+      module RequestBodyMethods : Request::Body
       end
 
       module ConnectionMethods : Connection
         attr_writer signal: Signal?
 
-        @signal: Signal
+        @signal: Signal?
         @consuming: bool
         @consumer_thread: Thread?
 

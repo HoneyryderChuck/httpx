@@ -2,7 +2,7 @@ module HTTPX
   module Plugins
     module Cache
       class Store
-        @store: Hash[String, [ResponseMethods, Float]]
+        @store: Hash[String, [cacheResponse, Float]]
 
         @store_mutex: Thread::Mutex
 

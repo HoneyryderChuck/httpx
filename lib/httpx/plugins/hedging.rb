@@ -247,7 +247,7 @@ module HTTPX
 
       module ResponseMethods
         def finish!
-          request = @request
+          request = @request #: hedgingRequest
           connection = request.connection
 
           super

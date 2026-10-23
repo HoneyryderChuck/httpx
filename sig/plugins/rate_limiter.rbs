@@ -3,11 +3,13 @@ module HTTPX
     module RateLimiter
       RATE_LIMIT_CODES: Array[Integer]
 
+      type rateLimiterOptions = Options & Retries::OptionsMethods & OptionsMethods
+
       def self.load_dependencies: (singleton(Session)) -> void
 
-      def self.extra_options: [T] (T & OptionsMethods options) -> T
+      def self.extra_options: [T] (T & Options options) -> T
 
-      module OptionsMethods : Retries::OptionsMethods
+      module OptionsMethods : Options, Retries::OptionsMethods
         attr_reader max_retry_after: Float?
 
         attr_reader rate_limit_http_status_codes: Array[Integer]
@@ -19,10 +21,18 @@ module HTTPX
         def option_rate_limit_http_status_codes: (Array[int | String] value) -> Array[Integer]
       end
 
-      module InstanceMethods : Retries::InstanceMethods
-        def rate_limit_error?: (response response, OptionsMethods options) -> bool
+      module InstanceMethods : Session, Retries::InstanceMethods
+        private
 
-        def retry_after_exceeded?: (response response, OptionsMethods options) -> bool
+        # @override
+        def retryable_response?: (Retries::retriesResponse | ErrorResponse response, rateLimiterOptions options) -> boolish
+
+        # @override
+        def when_to_retry: (Retries::retriesRequest request, Retries::retriesResponse | ErrorResponse response, Retries::retriesOptions options) -> interval?
+
+        def rate_limit_error?: (response response, rateLimiterOptions options) -> bool
+
+        def retry_after_exceeded?: (response response, rateLimiterOptions options) -> bool
 
         def response_retry_after: (response response) -> interval?
       end

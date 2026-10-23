@@ -3,6 +3,10 @@ module HTTPX
 
   module Plugins
     module FollowRedirects
+      type followRedirectsOptions = Options & OptionsMethods
+      type followRedirectsRequest = Request & RequestMethods
+      type followRedirectsConnection = Connection & ConnectionMethods
+
       MAX_REDIRECTS: Integer
       REDIRECT_STATUS: Range[Integer]
       REQUEST_BODY_HEADERS: Array[String]
@@ -32,17 +36,26 @@ module HTTPX
       module InstanceMethods : Session
         def max_redirects: (_ToI) -> instance
 
+        # @override 
+        def build_request: (verb verb, generic_uri uri, ?request_params params, ?Options options) -> followRedirectsRequest
+
         private
 
-        def redirect_request_headers: (RequestMethods request, http_uri redirect_uri, OptionsMethods options) -> Headers
+        # @override
+        def abort_request: (followRedirectsRequest request) -> void
+
+        # @override
+        def fetch_response: (followRedirectsRequest request, Selector selector, followRedirectsOptions options) -> response?
+
+        def redirect_request_headers: (followRedirectsRequest request, http_uri redirect_uri, followRedirectsOptions options) -> Headers
 
         def __get_location_from_response: (Response) -> http_uri
       end
 
       module RequestMethods : Request
-        attr_accessor root_request: (Request & RequestMethods)?
+        attr_accessor root_request: followRedirectsRequest?
 
-        @redirect_request: RequestMethods?
+        @redirect_request: followRedirectsRequest?
 
         @left_origin: bool
 
@@ -50,14 +63,23 @@ module HTTPX
 
         def left_origin?: () -> bool
 
-        def redirect_request: () -> RequestMethods
+        def redirect_request: () -> followRedirectsRequest
 
-        def redirect_request=: (RequestMethods req) -> void
+        def initialize_dup: (followRedirectsRequest orig) -> void
+
+        def redirect_request=: (followRedirectsRequest req) -> void
 
         def max_redirects: () -> Integer
       end
+
+      module ConnectionMethods : Connection
+        private
+
+        # @override 
+        def set_request_request_timeout: (followRedirectsRequest request) -> void
+      end
     end
 
-    type sessionFollowRedirects = FollowRedirects::InstanceMethods
+    type sessionFollowRedirects = Session & FollowRedirects::InstanceMethods
   end
 end
