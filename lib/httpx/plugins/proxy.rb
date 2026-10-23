@@ -194,6 +194,7 @@ module HTTPX
 
       module InstanceMethods
         def initialize(*)
+          # @type ivar @options: proxyOptions
           super
           @proxy_parameters = @options.proxy
         end
@@ -292,6 +293,7 @@ module HTTPX
         using URIExtensions
 
         def initialize(*)
+          # @type ivar @options: proxyOptions
           super
           @proxy_uri = nil
           return unless @options.proxy
@@ -306,12 +308,14 @@ module HTTPX
         end
 
         def connecting?(*args)
+          # @type ivar @options: proxyOptions
           return super unless @options.proxy
 
           super || proxy_connecting?(*args)
         end
 
         def call
+          # @type ivar @options: proxyOptions
           super
 
           return unless @options.proxy
@@ -343,6 +347,7 @@ module HTTPX
         end
 
         def connect
+          # @type ivar @options: proxyOptions
           return super unless @options.proxy && proxy_connect?
 
           case @state
@@ -359,6 +364,7 @@ module HTTPX
         end
 
         def handle_transition(nextstate)
+          # @type ivar @options: proxyOptions
           return super unless @options.proxy
 
           case nextstate

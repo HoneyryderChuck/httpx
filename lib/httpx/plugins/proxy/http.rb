@@ -128,6 +128,7 @@ module HTTPX
           end
 
           def handle_transition(nextstate)
+            # @type ivar @options: httpProxyOptions
             return super unless @options.proxy && @options.proxy.uri.scheme == "http"
 
             case nextstate
@@ -163,6 +164,8 @@ module HTTPX
           end
 
           def build_http_proxy_parser
+            # @type ivar @options: httpProxyOptions
+            # @type ivar @pending: Array[httpProxyRequest]
             @tunnel_parser || begin
               req = @pending.first
               enable_proxy_tunnel = (
@@ -280,6 +283,7 @@ module HTTPX
           end
 
           def set_protocol_headers(request)
+            # @type ivar @options: httpProxyOptions
             extra_headers = super
 
             request.proxy_forwarded = true

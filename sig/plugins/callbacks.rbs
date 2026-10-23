@@ -31,26 +31,37 @@ module HTTPX
 
         private
 
+        # @override
+        def set_request_callbacks: (callbackRequest request) -> void
+
         def emit_or_callback_error: (*untyped, **untyped) -> void
       end
 
-      module RequestMethods
-        attr_reader connection: callbackConnection?
+      module RequestMethods : Request
+        def connection: () -> callbackConnection?
 
-        attr_reader last_connection: callbackConnection?
+        attr_accessor last_connection: callbackConnection?
+
+        def initialize_dup: (callbackRequest orig) -> void
       end
 
       module ResponseMethods
       end
 
       module ConnectionMethods : Connection
-        @last_error: StandardError?
+        @last_error: Exception?
+
+        # @override
+        def on_error: (HTTPX::TimeoutError | Error | StandardError error, ?callbackRequest? request) -> void
 
         private
 
+        # @override
+        def on_parser_error: (callbackRequest request, Exception | Symbol error) -> void
+
         def with_current_connection: [T] (callbackRequest? request) { () -> T } -> T
 
-        def with_last_error: [T] (StandardError request) { () -> T } -> T
+        def with_last_error: [T] (Exception error) { () -> T } -> T
       end
 
       type callbackRequest = Request & RequestMethods

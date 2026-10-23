@@ -9,7 +9,7 @@ module HTTPX
       end
 
       module QueryRetries
-        module RequestMethods : Request
+        module RequestMethods : Request, Retries::RequestMethods
         end
       end
     end

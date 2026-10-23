@@ -30,6 +30,8 @@ module HTTPX
       end
 
       module RequestMethods : Request
+        def initialize_dup: (tracingRequest orig) -> void
+
         attr_accessor init_time: Time?
 
         attr_accessor handshake_time: Float?
@@ -43,6 +45,14 @@ module HTTPX
 
       module ConnectionMethods : Connection
         @init_time: Time?
+
+        def send_request_to_parser: (tracingRequest request, ?bool head) -> bool
+
+        private
+
+        def handle_error: (StandardError error, ?tracingRequest? request) -> void
+
+        def ping: (tracingRequest request) -> void
       end
 
       module HTTP2Methods : Connection::HTTP2
@@ -54,6 +64,7 @@ module HTTPX
         def on_settings: (*untyped) -> void
       end
 
+      type tracingOptions = Options & OptionsMethods
       type tracingRequest = Request & RequestMethods
     end
   end

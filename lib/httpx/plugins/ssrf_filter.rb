@@ -116,6 +116,7 @@ module HTTPX
 
       module InstanceMethods
         def send_requests(*requests)
+          # @type ivar @options: ssrfFilterOptions
           responses = requests.map do |request|
             next if @options.allowed_schemes.include?(request.uri.scheme)
 
@@ -148,6 +149,7 @@ module HTTPX
         end
 
         def addresses=(addrs)
+          # @type ivar @options: ssrfFilterOptions
           unless skip_ssrf_filter?
             addrs = addrs.reject do |ipaddr|
               ipaddr = ipaddr.address

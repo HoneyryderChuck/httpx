@@ -5,8 +5,8 @@ module HTTPX
         attr_writer encoder: _Callable
         attr_writer decoder: _Callable
 
-        @response: ResponseMethods | StreamResponse
-        @request: StreamBidi::RequestMethods?
+        @response: grpcResponse | StreamResponse
+        @request: StreamBidi::streamBidiRequest?
         @consumed: bool
         @grpc_response: Enumerator[String] | String
 
@@ -20,7 +20,7 @@ module HTTPX
 
         private
 
-        def initialize: (ResponseMethods | StreamResponse response, ?StreamBidi::RequestMethods? request) -> untyped
+        def initialize: (grpcResponse | StreamResponse response, ?StreamBidi::streamBidiRequest? request) -> untyped
 
         def grpc_response: () -> grpc_response
       end

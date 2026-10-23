@@ -18,6 +18,7 @@ module HTTPX
       #
       module HTTP2Methods
         def interests
+          # @type ivar @options: streamBidiOptions
           ints = super
 
           # signals :w when there are request chunks to send.
@@ -30,6 +31,7 @@ module HTTPX
 
         # when there ain't more chunks to send, and the request hasn't been closed, it waits for more chunks to be buffered.
         def join_body(stream, request)
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           super
@@ -42,6 +44,7 @@ module HTTPX
 
         # sets end-stream flag when the request is closed.
         def end_stream?(request, next_chunk)
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           request.closed? && next_chunk.nil?
@@ -196,12 +199,14 @@ module HTTPX
 
         # whether the end of the stream has been sent.
         def closed?
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           @closed
         end
 
         def can_buffer?
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           super && (@state != :waiting_for_chunk || !@chunks.empty?)
@@ -216,6 +221,7 @@ module HTTPX
         # +:waiting_for_chunk+ state, which the request transitions to once payload
         # is buffered.
         def transition(nextstate)
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           case nextstate
@@ -249,6 +255,7 @@ module HTTPX
 
         # buffers the end of the stream.
         def close
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           return if @close_requested
@@ -262,6 +269,7 @@ module HTTPX
 
         # drains the body passed on initialization first, then the buffered chunks.
         def drain_body
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           chunk = super
@@ -294,6 +302,7 @@ module HTTPX
 
       module RequestBodyMethods
         def initialize(*, **)
+          # @type ivar @options: streamBidiOptions
           super
 
           return unless @options.stream
@@ -309,6 +318,7 @@ module HTTPX
         end
 
         def empty?
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           false
@@ -325,6 +335,7 @@ module HTTPX
         end
 
         def call
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream && (error = @signal.error)
 
           on_error(error)
@@ -357,6 +368,7 @@ module HTTPX
 
         # keeps track of the thread driving the connection, and of whether it is being processed.
         def consume
+          # @type ivar @options: streamBidiOptions
           return super unless @options.stream
 
           consuming = @consuming
