@@ -10,6 +10,5 @@ module HTTPX
         def idempotent?: () -> bool
       end
     end
-    type sessionQuery = Session & Query::InstanceMethods
   end
 end

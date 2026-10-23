@@ -7,7 +7,7 @@ module HTTPX
 
       def self.extra_options: [T] (T & OptionsMethods options) -> T
 
-      module OptionsMethods : Options
+      module OptionsMethods : Retries::OptionsMethods
         attr_reader max_retry_after: Float?
 
         attr_reader rate_limit_http_status_codes: Array[Integer]
@@ -19,7 +19,7 @@ module HTTPX
         def option_rate_limit_http_status_codes: (Array[int | String] value) -> Array[Integer]
       end
 
-      module InstanceMethods : Session
+      module InstanceMethods : Retries::InstanceMethods
         def rate_limit_error?: (response response, OptionsMethods options) -> bool
 
         def retry_after_exceeded?: (response response, OptionsMethods options) -> bool
@@ -27,7 +27,5 @@ module HTTPX
         def response_retry_after: (response response) -> interval?
       end
     end
-
-    type sessionRateLimiter = Session & RateLimiter::InstanceMethods
   end
 end
