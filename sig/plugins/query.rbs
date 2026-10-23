@@ -13,6 +13,5 @@ module HTTPX
         end
       end
     end
-    type sessionQuery = Session & Query::InstanceMethods
   end
 end

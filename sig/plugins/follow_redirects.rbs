@@ -7,8 +7,6 @@ module HTTPX
       REDIRECT_STATUS: Range[Integer]
       REQUEST_BODY_HEADERS: Array[String]
 
-      type redirect_request = Request & RequestMethods
-
       module OptionsMethods : Options
         attr_reader max_redirects: Integer?
 
@@ -36,7 +34,7 @@ module HTTPX
 
         private
 
-        def redirect_request_headers: (redirect_request request, http_uri redirect_uri, OptionsMethods options) -> Headers
+        def redirect_request_headers: (RequestMethods request, http_uri redirect_uri, OptionsMethods options) -> Headers
 
         def __get_location_from_response: (Response) -> http_uri
       end
@@ -44,7 +42,7 @@ module HTTPX
       module RequestMethods : Request
         attr_accessor root_request: (Request & RequestMethods)?
 
-        @redirect_request: redirect_request
+        @redirect_request: RequestMethods?
 
         @left_origin: bool
 
@@ -52,15 +50,14 @@ module HTTPX
 
         def left_origin?: () -> bool
 
+        def redirect_request: () -> RequestMethods
 
-        def redirect_request: () -> redirect_request
-
-        def redirect_request=: (redirect_request req) -> void
+        def redirect_request=: (RequestMethods req) -> void
 
         def max_redirects: () -> Integer
       end
     end
 
-    type sessionFollowRedirects = Session & FollowRedirects::InstanceMethods
+    type sessionFollowRedirects = FollowRedirects::InstanceMethods
   end
 end

@@ -40,7 +40,5 @@ module HTTPX
         end
       end
     end
-
-    type sessionSsrf = Session & SsrfFilter::InstanceMethods
   end
 end

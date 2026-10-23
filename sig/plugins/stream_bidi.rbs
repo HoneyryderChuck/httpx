@@ -25,7 +25,7 @@ module HTTPX
         def wakeup: () -> void
       end
 
-      module InstanceMethods : Session
+      module InstanceMethods : Stream::InstanceMethods
         @signal: Signal
 
         private
@@ -33,7 +33,7 @@ module HTTPX
         def send_request: (Request & RequestMethods request, Selector selector, ?Options options) ?{ (Connection) -> void } -> void
       end
 
-      module RequestMethods : Request
+      module RequestMethods : Stream::RequestMethods
         attr_writer signal: Signal?
 
         @closed: bool
@@ -54,7 +54,7 @@ module HTTPX
         def flush_chunks: () -> void
       end
 
-      module RequestBodyMethods : Request::Body
+      module RequestBodyMethods : Stream::ResponseBodyMethods
       end
 
       module ConnectionMethods : Connection
@@ -70,9 +70,6 @@ module HTTPX
 
         def consume: () -> void
       end
-
     end
-
-    type sessionStreamBidi = Session & StreamBidi::InstanceMethods
   end
 end
