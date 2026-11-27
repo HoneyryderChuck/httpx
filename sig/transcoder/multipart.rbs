@@ -7,7 +7,7 @@ module HTTPX
         def read: (?int? length, ?string? output) -> String?
       end
 
-      type multipart_value = string | Pathname | File | Tempfile | _Reader
+      type multipart_value = string | StringIO | Pathname | File | Tempfile | (Object & _Reader)
 
       type record_multipart_value = { content_type: String, filename: String, body: multipart_value } |
                                     { content_type: String, body: multipart_value }
@@ -30,7 +30,7 @@ module HTTPX
         @buffer: String
 
         @form: Enumerable[[Symbol | string, Object & multipart_nested_value]]
-        @parts: Array[Object & _Reader]
+        @parts: Array[multipart_value]
 
         attr_reader bytesize: Integer
 
@@ -44,11 +44,15 @@ module HTTPX
 
         def initialize_dup: (Encoder orig) -> void
 
+        def replayable?: () -> bool
+
         private
 
-        def copy_part: (Object & _Reader part) -> (Object & _Reader)
+        def copy_part: (multipart_value part) -> multipart_value
 
-        def to_parts: (multipart_input multipart_data) -> Array[_Reader]
+        def file_with_path?: (untyped part) -> boolish
+
+        def to_parts: (multipart_input multipart_data) -> Array[multipart_value]
 
         def initialize: (multipart_input multipart_data) -> untyped
 
