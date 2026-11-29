@@ -72,7 +72,7 @@ module Requests
       end
 
       def test_plugin_http_h2_proxy
-        return unless origin.start_with?("http://")
+        return if tls?
 
         session = HTTPX.plugin(SessionWithPool)
                        .plugin(:proxy, fallback_protocol: "h2")
@@ -83,10 +83,39 @@ module Requests
         verify_status(response, 200)
         verify_body_length(response)
         assert response.proxied?
+        assert response.version == "2.0"
 
         assert session.connection_count == 1
         connection = session.connections.first
         assert connection.no_more_requests?
+      end
+
+      def test_plugin_tunnel_connect_http1_proxy_http2_cleartext
+        return if tls?
+
+        session = HTTPX.plugin(SessionWithPool)
+                       .plugin(:proxy)
+                       .plugin(ProxyResponseDetector)
+                       .with_proxy(uri: http_proxy, protocol: "http/1.1") # the default protocol
+                       .with(fallback_protocol: "h2")
+
+        session = session.with(enable_proxy_tunnel: true)
+
+        uri = URI(build_uri("/get"))
+        response = session.get(uri)
+        verify_status(response, 200)
+        verify_body_length(response)
+        assert response.proxied?
+        assert response.version == "2.0"
+
+        connection = session.connections.first
+        assert connection.no_more_requests?
+        connect_requests = connection.connect_requests
+        assert connect_requests.size == 1
+        connect_req = connect_requests.first
+        assert connect_req.verb == "CONNECT"
+        assert connect_req.response
+        assert connect_req.response.version == "1.1"
       end
 
       def test_plugin_tunnel_connect_http1_proxy
@@ -134,17 +163,6 @@ module Requests
         assert connect_req.verb == "CONNECT"
         connect_req.headers["foo"] == "bar"
       end
-
-      # TODO: uncomment when supporting H2 CONNECT
-      # def test_plugin_https_connect_h2_proxy
-      #   return unless origin.start_with?("https://")
-
-      #   session = HTTPX.plugin(:proxy, alpn_protocols: %w[h2]).with_proxy(uri: http2_proxy)
-      #   uri = build_uri("/get")
-      #   response = session.get(uri)
-      #   verify_status(response, 200)
-      #   verify_body_length(response)
-      # end
 
       def test_plugin_proxy_http_persistent_connect_proxy_reconnect
         start_test_servlet(KeepAliveServer, SSLEnable: true, SSLCertName: [%w[CN localhost]]) do |server|

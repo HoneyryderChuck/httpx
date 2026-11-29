@@ -42,10 +42,27 @@ module HTTPX
 
       # Manages the proxy parameters and the proxy authentication flow.
       class Parameters
-        attr_reader :uri, :username, :password, :scheme, :no_proxy
+        # the proxy server url (ex: "http://proxyserver:3128")
+        attr_reader :uri
 
-        def initialize(uri: nil, ns: 0, scheme: nil, username: nil, password: nil, no_proxy: nil, **extra)
+        # the proxy user to authenticate by
+        attr_reader :username
+
+        # the proxy password to authenticate by
+        attr_reader :password
+
+        # the auth scheme to use (ex: "basic", "digest")
+        attr_reader :scheme
+
+        # the authority or authorities that should not be used via the proxy, and instead be directly linked to.
+        attr_reader :no_proxy
+
+        # the HTTP protocol version to use when connecting to the proxy (ex: "http/1.1", "h2"...).
+        attr_reader :protocol
+
+        def initialize(uri: nil, ns: 0, scheme: nil, username: nil, password: nil, no_proxy: nil, protocol: "http/1.1", **extra)
           @no_proxy = Array(no_proxy) if no_proxy
+          @protocol = protocol
           @uris = Array(uri)
           uri = @uris[ns]
 

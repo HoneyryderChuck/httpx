@@ -130,7 +130,7 @@ module HTTPX
                 end
 
                 @tunnel_parser = @parser = parser =
-                                   parser_type(@io.protocol).new(@write_buffer, @pending, @options.merge(max_concurrent_requests: 1))
+                                   parser_type(@options.proxy.protocol).new(@write_buffer, @pending, @options.merge(max_concurrent_requests: 1))
                 parser.extend(ProxyParser)
                 parser.on(:request_accepted, &method(:set_request_timeouts))
                 parser.on(:response, &method(:__http_on_connect))
