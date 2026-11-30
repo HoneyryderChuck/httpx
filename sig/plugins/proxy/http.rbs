@@ -21,7 +21,8 @@ module HTTPX
         module ConnectionMethods
           @tunnel_parser: Connection::HTTP1 | Connection::HTTP2
 
-          def __http_proxy_connect: () ->  void
+          def build_http_proxy_parser: () -> void
+
           def __http_on_connect: (top, Response) ->  void
         end
 

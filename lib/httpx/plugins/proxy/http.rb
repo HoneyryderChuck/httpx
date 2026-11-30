@@ -122,63 +122,7 @@ module HTTPX
               @io.connect
               return unless @io.connected?
 
-              @tunnel_parser || begin
-                if @parser
-                  # in case this happens, requests from @parser need to be reenqueued for delivery.
-                  @parser.reset_requests
-                  @parser = nil
-                end
-
-                @tunnel_parser = @parser = parser =
-                                   parser_type(@io.protocol).new(@write_buffer, @pending, @options.merge(max_concurrent_requests: 1))
-                parser.extend(ProxyParser)
-                parser.on(:request_accepted, &method(:set_request_timeouts))
-                parser.on(:response, &method(:__http_on_connect))
-                parser.on(:close) do
-                  next unless @parser
-
-                  reset
-                end
-                parser.on(:error, &method(:on_parser_error))
-                parser.on(:reset) do
-                  if parser.empty?
-                    reset
-                  else
-                    parser.reset_requests
-
-                    initial_state = @state
-
-                    # because #reset will nillify @parser...
-                    tunnel_parser = @parser
-
-                    reset
-
-                    if @pending.empty?
-                      @parser = nil
-                      next
-                    end
-                    # keep parser state around due to proxy auth protocol;
-                    # intermediate authenticated request is already inside
-                    # the parser
-                    connect_request = parser = nil
-
-                    if initial_state == :connecting
-                      parser = tunnel_parser
-                      parser.reset
-                      if @pending.first.is_a?(@options.connect_request_class)
-                        connect_request = @pending.shift # this happened when reenqueing
-                      end
-                    end
-
-                    idling
-
-                    @tunnel_parser = @parser = parser
-                    parser.send(connect_request) if connect_request
-                    transition(:connecting)
-                  end
-                end
-                __http_proxy_connect
-              end
+              build_http_proxy_parser
               return if @state == :connected
             when :connected
               return unless @state == :idle || @state == :connecting
@@ -203,14 +147,91 @@ module HTTPX
             ) || req.options.enable_proxy_tunnel
 
             if enable_proxy_tunnel
-              # if the first request after CONNECT is to an https address, it is assumed that
-              # all requests in the queue are not only ALL HTTPS, but they also share the certificate,
-              # and therefore, will share the connection.
-              #
               connect_request = @options.connect_request_class.new(req.uri, @options)
               send(connect_request)
             else
               handle_transition(:connected)
+            end
+          end
+
+          def build_http_proxy_parser
+            req = @pending.first
+            enable_proxy_tunnel = (
+              req.options.enable_proxy_tunnel.nil? &&
+              # if the first request after CONNECT is to an https address, it is assumed that
+              # all requests in the queue are not only ALL HTTPS, but they also share the certificate,
+              # and therefore, will share the connection.
+              req.uri.scheme == "https"
+            ) || req.options.enable_proxy_tunnel
+
+            @tunnel_parser || begin
+              if @parser
+                # in case this happens, requests from @parser need to be reenqueued for delivery.
+                @parser.reset_requests
+                @parser = nil
+              end
+
+              protocol = if enable_proxy_tunnel
+                # CONNECT request may be over HTTP/1.1, but the tunneled connection may be over h2
+                @options.proxy.protocol
+              else
+                @options.fallback_protocol
+              end
+
+              @tunnel_parser = @parser =
+                parser = parser_type(protocol).new(@write_buffer, @pending, @options)
+              parser.extend(ProxyParser)
+              parser.on(:request_accepted, &method(:set_request_timeouts))
+              parser.on(:response, &method(:__http_on_connect))
+              parser.on(:close) do
+                next unless @parser
+
+                reset
+              end
+              parser.on(:error, &method(:on_parser_error))
+              parser.on(:reset) do
+                if parser.empty?
+                  reset
+                else
+                  parser.reset_requests
+
+                  initial_state = @state
+
+                  # because #reset will nillify @parser...
+                  tunnel_parser = @parser
+
+                  reset
+
+                  if @pending.empty?
+                    @parser = nil
+                    next
+                  end
+                  # keep parser state around due to proxy auth protocol;
+                  # intermediate authenticated request is already inside
+                  # the parser
+                  connect_request = parser = nil
+
+                  if initial_state == :connecting
+                    parser = tunnel_parser
+                    parser.reset
+                    if @pending.first.is_a?(@options.connect_request_class)
+                      connect_request = @pending.shift # this happened when reenqueing
+                    end
+                  end
+
+                  idling
+
+                  @tunnel_parser = @parser = parser
+                  parser.send(connect_request) if connect_request
+                  transition(:connecting)
+                end
+              end
+              if enable_proxy_tunnel
+                connect_request = req.options.connect_request_class.new(req.uri, @options)
+                send(connect_request)
+              else
+                handle_transition(:connected)
+              end
             end
           end
 

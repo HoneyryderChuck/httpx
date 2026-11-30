@@ -96,7 +96,7 @@ module HTTPX
     end
 
     def send(request, head = false) # rubocop:disable Naming/PredicateMethod
-      unless @max_requests.positive? && @max_requests > @requests.size
+      unless can_buffer_pending_requests?
         head ? @pending.unshift(request) : @pending << request
         return false
       end
@@ -256,6 +256,10 @@ module HTTPX
     end
 
     private
+
+    def can_buffer_pending_requests?
+      @max_requests.positive? && @max_requests > @requests.size
+    end
 
     def manage_connection(request, response)
       connection = response.headers["connection"]

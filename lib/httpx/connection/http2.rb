@@ -138,8 +138,10 @@ module HTTPX
         # connection from their end, raise-or-retry depending on whether the error is recoverable.
         if (ex = @last_error)
           if @streams.any? || @pending.any?
-            if ex.is_a?(GoawayError) && !ex.unrecoverable?
-              inflight_unprocessed_requests = @streams.map do |req, _|
+            if ex.is_a?(GoawayError) && !ex.unrecoverable? &&
+               # at this point, if the last stream is still inflight, it won't be anymore.
+               @streams.none? { |_, stream| ex.last_stream_id == stream.id }
+              inflight_unprocessed_requests = @streams.filter_map do |req, _|
                 req.transition(:idle)
                 req
               end

@@ -121,6 +121,10 @@ regression tests:
   <<: *test_settings
   script:
     ./spec.sh ruby 4.0 regression_tests
+standalone tests:
+  <<: *test_settings
+  script:
+    ./spec.sh ruby 4.0 standalone_tests
 # TODO: uncomment this if docker ever supports ipv6 connectivity, or CI runs
 # outside of docker
 # smoke_tests:
