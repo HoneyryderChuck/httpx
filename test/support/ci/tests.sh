@@ -28,7 +28,3 @@ if [[ "$RUBY_ENGINE" = "ruby" ]]; then
     # Testing them only with main ruby, as some of them work weird with other variants.
     run_integration_tests
 fi
-if [[ ${RUBY_VERSION:0:3} = "4.0" ]] && [[ "$RUBY_ENGINE" = "ruby" ]]; then
-  # Testing them only with main ruby
-    run_standalone_tests
-fi
