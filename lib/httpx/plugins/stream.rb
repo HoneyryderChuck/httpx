@@ -8,42 +8,24 @@ module HTTPX
       @request = request
       @options = @request.options
       @session = session
-      @response_enum = nil
+      @on_chunk = @chunk_source = nil
+      # chunks pulled from the source, but not consumed yet.
       @buffered_chunks = []
     end
 
     def each(&block)
       return enum_for(__method__) unless block
 
-      if (response_enum = @response_enum)
-        @response_enum = nil
+      if @chunk_source || !@buffered_chunks.empty?
         # streaming already started, let's finish it
-
-        while (chunk = @buffered_chunks.shift)
+        while (chunk = next_chunk)
           block.call(chunk)
         end
 
-        # consume enum til the end
-        begin
-          while (chunk = response_enum.next)
-            block.call(chunk)
-          end
-        rescue StopIteration
-          return
-        end
+        return
       end
 
-      @request.stream = self
-
-      begin
-        @on_chunk = block
-
-        response = @session.request(@request)
-
-        response.raise_for_status
-      ensure
-        @on_chunk = nil
-      end
+      drive(&block)
     end
 
     def each_line(&block)
@@ -66,6 +48,34 @@ module HTTPX
       end
 
       yield line unless line.empty?
+    end
+
+    # overrides HTTPX::Response#read in a streamable manner, i.e. socket is only consumed when #read is called.
+    def read(length = nil, outbuf = nil)
+      raise ArgumentError, "negative length #{length} given" if length&.negative?
+
+      buffer = "".b
+
+      if length.nil?
+        while (chunk = next_chunk)
+          buffer << chunk
+        end
+      else
+        while buffer.bytesize < length && (chunk = next_chunk)
+          buffer << chunk
+        end
+
+        if buffer.bytesize > length
+          @buffered_chunks.unshift(buffer.byteslice(length..-1))
+          buffer = buffer.byteslice(0, length)
+        end
+      end
+
+      buffer = outbuf.replace(buffer) if outbuf
+
+      return buffer if length.nil? || length.zero?
+
+      buffer.empty? ? nil : buffer
     end
 
     # This is a ghost method. It's to be used ONLY internally, when processing streams
@@ -91,14 +101,56 @@ module HTTPX
 
     private
 
+    # sends the request, and hands the response payload chunks over to +block+, as they're received.
+    def drive(&block)
+      @request.stream = self
+
+      begin
+        @on_chunk = block
+
+        response = @session.request(@request)
+
+        response.raise_for_status
+      ensure
+        @on_chunk = nil
+      end
+    end
+
+    # returns the next chunk of the payload, or +nil+ when there are no more chunks.
+    def next_chunk
+      return @buffered_chunks.shift unless @buffered_chunks.empty?
+
+      pull_chunk
+    end
+
+    # pulls the next chunk from the chunk source, starting it if necessary.
+    def pull_chunk
+      unless (source = @chunk_source)
+        # the response has been fully processed already.
+        return if @request.response
+
+        source = @chunk_source = chunk_source
+      end
+
+      source.next
+    rescue StopIteration
+      @chunk_source = nil
+      nil
+    end
+
+    # the enumerator from which chunks are pulled one at a time.
+    def chunk_source
+      Enumerator.new do |y|
+        drive { |chunk| y << chunk }
+      end
+    end
+
     def response
       @request.response || begin
-        response_enum = each
-        while (chunk = response_enum.next)
+        while (chunk = pull_chunk)
           @buffered_chunks << chunk
           break if @request.response
         end
-        @response_enum = response_enum
         @request.response
       end
     end

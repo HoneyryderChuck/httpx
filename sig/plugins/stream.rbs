@@ -39,11 +39,15 @@ module HTTPX
 
     type streamRequest = Request & Plugins::Stream::RequestMethods
 
+    interface _ChunkSource
+      def next: () -> String
+    end
+
     attr_reader request: streamRequest
     @options: Options & Plugins::Stream::_StreamOptions
 
     @session: Plugins::sessionStream
-    @response_enum: Enumerator[String]?
+    @chunk_source: _ChunkSource?
     @buffered_chunks: Array[String]
     @on_chunk: ^(String) -> void | nil
 
@@ -53,11 +57,21 @@ module HTTPX
     def each_line: () { (String) -> void } -> void
                  | () -> Enumerable[String]
 
+    def read: (?Integer? length, ?String? outbuf) -> String?
+
     def on_chunk: (string) -> void
 
     def initialize: (streamRequest, Plugins::sessionStream) -> void
 
     private
+
+    def drive: () { (String) -> void } -> void
+
+    def next_chunk: () -> String?
+
+    def pull_chunk: () -> String?
+
+    def chunk_source: () -> _ChunkSource
 
     def response: () -> response
   end

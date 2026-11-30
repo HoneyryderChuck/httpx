@@ -107,6 +107,95 @@ module Requests
         assert payload.lines.size == 3, "all the lines should have been yielded"
       end
 
+      def test_plugin_stream_read
+        start_test_servlet(ChunkedStream, chunks: %w[aaaa bbbb cccc], tls: tls?) do |server|
+          session = HTTPX.plugin(:stream)
+                         .plugin(StreamChunksCounter)
+                         .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+          response = session.get("#{server.origin}/", stream: true)
+
+          assert response.read(0) == ""
+          assert response.read(4) == "aaaa"
+          assert response.read(6) == "bbbbcc"
+          outbuf = +"garbage"
+          assert response.read(nil, outbuf).equal?(outbuf)
+          assert outbuf == "cc"
+          assert response.read(1).nil?, "read(n) should return nil at EOF"
+          assert response.read == "", "read() should return an empty string at EOF"
+          verify_status(response, 200)
+          assert_raises(ArgumentError) { response.read(-1) }
+        end
+      end
+
+      def test_plugin_stream_read_only_drains_on_read
+        gate = Thread::Queue.new
+        start_test_servlet(ChunkedStream, chunks: %w[aaaa bbbb cccc], gate: gate, tls: tls?) do |server|
+          session = HTTPX.plugin(:stream)
+                         .plugin(StreamChunksCounter)
+                         .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+                         .with(timeout: { request_timeout: 5 })
+          response = session.get("#{server.origin}/", stream: true)
+
+          # returns as soon as the first chunk is there, without waiting for the rest of the payload.
+          assert response.read(4) == "aaaa"
+          assert response.chunks_received == 1
+
+          # server sends the second chunk, which must stay unread until #read is called.
+          gate << :next
+          sleep 0.5
+          assert response.chunks_received == 1, "socket should not be drained outside of #read"
+
+          assert response.read(4) == "bbbb"
+          assert response.chunks_received == 2
+
+          gate << :next
+          assert response.read == "cccc"
+          assert response.chunks_received == 3
+        end
+      end
+
+      def test_plugin_stream_read_then_each
+        start_test_servlet(ChunkedStream, chunks: %w[aaaa bbbb cccc], tls: tls?) do |server|
+          session = HTTPX.plugin(:stream)
+                         .plugin(StreamChunksCounter)
+                         .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+          response = session.get("#{server.origin}/", stream: true)
+
+          assert response.read(2) == "aa"
+          rest_each = response.each.to_a
+          assert rest_each.join == "aabbbbcccc", "got #{rest_each}"
+          assert response.read == "", "read() should return an empty string at EOF"
+        end
+      end
+
+      def test_plugin_stream_read_fiber_concurrency
+        gate = Thread::Queue.new
+        start_test_servlet(ChunkedStream, chunks: %w[aaaa bbbb], gate: gate, tls: tls?) do |server|
+          session = HTTPX.plugin(:fiber_concurrency)
+                         .plugin(:stream)
+                         .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE }, timeout: { request_timeout: 5 })
+          events = []
+
+          with_test_fiber_scheduler do
+            Fiber.schedule do
+              response = session.get("#{server.origin}/", stream: true)
+              events << response.read(4)
+              # blocks this fiber only, until the other fiber lets the server send the next chunk.
+              events << response.read(4)
+              events << response.read
+            end
+
+            Fiber.schedule do
+              sleep 1.5
+              events << :other_fiber
+              gate << :next
+            end
+          end
+
+          assert events == ["aaaa", :other_fiber, "bbbb", ""], "unexpected events: #{events}"
+        end
+      end if Fiber.respond_to?(:set_scheduler)
+
       def test_plugin_stream_fiber_concurrency_close_stream_before_request_starts
         skip unless scheme == "https://"
 
@@ -162,6 +251,20 @@ module Requests
           assert true
         end
       end if Fiber.respond_to?(:set_scheduler) && RUBY_VERSION >= "3.1.0"
+
+      module StreamChunksCounter
+        # stream session which counts the chunks handed over by the connection to the stream response.
+        module StreamResponseMethods
+          def chunks_received
+            @chunks_received || 0
+          end
+
+          def on_chunk(chunk)
+            @chunks_received = chunks_received + 1
+            super
+          end
+        end
+      end
     end
   end
 end
