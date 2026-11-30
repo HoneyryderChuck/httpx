@@ -269,7 +269,8 @@ module HTTPX
         end
 
         return
-      rescue StandardError => e
+      rescue SystemCallError => e
+        # only errors coming from the select call itself.
         selectables_with_closed_ios(r, w).each do |sel|
           sel.on_error(e)
         end
@@ -324,7 +325,7 @@ module HTTPX
         io.on_io_error(e)
 
         return
-      rescue StandardError => e
+      rescue SystemCallError => e
         io.on_error(e)
 
         return

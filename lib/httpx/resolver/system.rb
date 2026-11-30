@@ -193,7 +193,7 @@ module HTTPX
       return disconnect if @connections.empty?
 
       resolve
-    rescue StandardError => e
+    rescue Error, IOError, SystemCallError => e
       on_error(e)
     end
 

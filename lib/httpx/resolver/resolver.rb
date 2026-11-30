@@ -169,7 +169,7 @@ module HTTPX
         return if connection.state == :closed
 
         resolve_connection(connection)
-      rescue StandardError => e
+      rescue Error, IOError, SystemCallError, SocketError, TLSError => e
         if early_resolve
           connection.force_close
           throw(:resolve_error, e)
