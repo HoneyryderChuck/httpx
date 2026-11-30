@@ -397,10 +397,11 @@ module HTTPX
     end
 
     def join_trailers(request)
-      return unless request.trailers? && request.callbacks_for?(:trailers)
+      if request.trailers? && request.callbacks_for?(:trailers)
+        join_headers2(request, request.trailers)
+        request.log { "<- " }
+      end
 
-      join_headers2(request, request.trailers)
-      request.log { "<- " }
       @buffer << CRLF
     end
 

@@ -2,6 +2,31 @@
 
 module Requests
   module WithChunkedBody
+    [
+      [:sized, %w[this is chunked].each], # sized enumerator
+      [:unsized, Enumerator.new { |y| %w[this is chunked].each { |chunk| y << chunk } }],
+    ].each do |name, body|
+      define_method :"test_#{name}_enumerator_body_is_chunked_and_terminated" do
+        start_test_servlet(TestServer) do |server|
+          server.mount_proc("/") do |req, res|
+            res.body = "#{req["transfer-encoding"]}:#{req["content-length"]}:#{req.body}"
+          end
+
+          HTTPX.with(timeout: { request_timeout: 5 }).wrap do |session|
+            uri = "#{server.origin}/"
+
+            # the server only responds after reading the terminating CRLF of the chunked payload.
+            response = session.post(uri, body: body)
+            verify_status(response, 200)
+            assert response.to_s == "chunked::thisischunked", "unexpected body (#{response})"
+
+            # connection is still in a usable state
+            verify_status(session.get(uri), 200)
+          end
+        end
+      end
+    end
+
     %w[post put patch delete].each do |meth|
       define_method :"test_#{meth}_chunked_body_params" do
         uri = build_uri("/#{meth}")
