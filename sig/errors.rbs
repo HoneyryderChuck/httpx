@@ -8,6 +8,9 @@ module HTTPX
   class ConnectionError < Error
   end
 
+  class RequestAbortedError < ConnectionError
+  end
+
   class TimeoutError < Error
     attr_reader timeout: interval
 

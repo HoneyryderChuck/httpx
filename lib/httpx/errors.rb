@@ -8,6 +8,9 @@ module HTTPX
 
   class ConnectionError < Error; end
 
+  # Error used when a request is abandoned before its response is complete, due to an exception.
+  class RequestAbortedError < ConnectionError; end
+
   # Error raised when there was a timeout. Its subclasses allow for finer-grained
   # control of which timeout happened.
   class TimeoutError < Error

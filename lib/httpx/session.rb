@@ -282,6 +282,17 @@ module HTTPX
       request.emit_response(response)
     end
 
+    # fails +request+ if not finished yet.
+    def abort_request(request)
+      response = request.response
+
+      return if response && response.finished?
+
+      error = RequestAbortedError.new("request aborted before receiving its response")
+      error.set_backtrace(caller)
+      request.handle_error(error)
+    end
+
     def do_request(request, connection, _)
       connection.send(request)
     end
@@ -328,6 +339,9 @@ module HTTPX
       begin
         receive_requests(requests, selector)
       ensure
+        # requests left unfinished are aborted.
+        requests.each { |request| abort_request(request) }
+
         unless @wrapped
           if @persistent
             deactivate(selector, $ERROR_INFO)
