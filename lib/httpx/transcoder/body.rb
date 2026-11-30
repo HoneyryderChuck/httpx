@@ -40,6 +40,8 @@ module HTTPX::Transcoder
           @body.bytesize
         elsif @body.respond_to?(:to_ary)
           @body.sum(&:bytesize)
+        elsif @body.is_a?(Enumerator)
+          Float::INFINITY
         elsif @body.respond_to?(:size)
           @body.size || Float::INFINITY
         elsif @body.respond_to?(:length)
