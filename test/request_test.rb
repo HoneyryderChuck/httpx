@@ -63,6 +63,19 @@ class RequestTest < Minitest::Test
     assert req.headers["content-length"] == "4", "content length is wrong"
   end
 
+  [
+    [:sized, %w[this is chunked].each],
+    [:unsized, Enumerator.new { |y| %w[this is chunked].each { |chunk| y << chunk } }],
+    [:lazy, %w[this is chunked].lazy.map(&:itself)],
+  ].each do |name, enum|
+    define_method :"test_request_body_#{name}_enumerator" do
+      req = make_request("POST", "http://example.com/", body: enum)
+      assert req.body.bytesize == Float::INFINITY, "#{enum.class}: expected an unbounded body"
+      assert !req.headers.key?("content-length"), "#{enum.class}: content length should not be set"
+      assert req.body.to_enum(:each).to_a.join == "thisischunked"
+    end
+  end
+
   def test_request_body_form
     req = make_request("POST", "http://example.com/", form: { "foo" => "bar" })
     assert !req.body.empty?, "body should exist"
