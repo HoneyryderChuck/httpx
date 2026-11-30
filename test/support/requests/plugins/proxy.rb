@@ -118,6 +118,34 @@ module Requests
         assert connect_req.response.version == "1.1"
       end
 
+      # def test_plugin_tunnel_connect_http2_proxy_http2_cleartext
+      #   return if tls?
+
+      #   session = HTTPX.plugin(SessionWithPool)
+      #                  .plugin(:proxy)
+      #                  .plugin(ProxyResponseDetector)
+      #                  .with_proxy(uri: http2_proxy, protocol: "h2")
+      #                  .with(fallback_protocol: "h2")
+
+      #   session = session.with(enable_proxy_tunnel: true)
+
+      #   uri = URI(build_uri("/get"))
+      #   response = session.get(uri)
+      #   verify_status(response, 200)
+      #   verify_body_length(response)
+      #   assert response.proxied?
+      #   assert response.version == "2.0"
+
+      #   connection = session.connections.first
+      #   assert connection.no_more_requests?
+      #   connect_requests = connection.connect_requests
+      #   assert connect_requests.size == 1
+      #   connect_req = connect_requests.first
+      #   assert connect_req.verb == "CONNECT"
+      #   assert connect_req.response
+      #   assert connect_req.response.version == "2.0"
+      # end
+
       def test_plugin_tunnel_connect_http1_proxy
         session = HTTPX.plugin(SessionWithPool)
                        .plugin(:proxy)
