@@ -152,7 +152,7 @@ module Requests
                        .plugin(ProxyResponseDetector)
                        .with_proxy(uri: http_proxy)
 
-        session = session.with(enable_proxy_tunnel: true) if origin.start_with?("http://")
+        session = session.with(enable_proxy_tunnel: true) unless tls?
 
         uri = URI(build_uri("/get"))
         response = session.get(uri)
@@ -169,14 +169,43 @@ module Requests
         connect_req.headers["host"] == uri.authority
       end
 
-      def test_plugin_https_connect_proxy_headers
-        return unless origin.start_with?("https://")
+      def test_plugin_proxy_concurrency
+        skip unless tls?
 
         session = HTTPX.plugin(SessionWithPool)
                        .plugin(:proxy)
                        .plugin(ProxyResponseDetector)
                        .with_proxy(uri: http_proxy)
+
+        uri = URI(build_uri("/get"))
+        response1, response2 = session.get(uri, uri)
+
+        verify_status(response1, 200)
+        verify_body_length(response1)
+        assert response1.proxied?
+
+        verify_status(response2, 200)
+        verify_body_length(response2)
+        assert response2.proxied?
+
+        connection = session.connections.first
+        assert connection.no_more_requests?
+        connect_requests = connection.connect_requests
+        assert connect_requests.size == 1
+        connect_req = connect_requests.first
+        assert connect_req.verb == "CONNECT"
+        connect_req.headers["host"] == uri.authority
+      end
+
+      def test_plugin_tunnel_connect_http1_proxy_headers
+        session = HTTPX.plugin(SessionWithPool)
+                       .plugin(:proxy)
+                       .plugin(ProxyResponseDetector)
+                       .with_proxy(uri: http_proxy)
                        .with(proxy_headers: { "foo" => "bar" })
+
+        session = session.with(enable_proxy_tunnel: true) unless tls?
+
         uri = build_uri("/get")
         response = session.get(uri)
         verify_status(response, 200)

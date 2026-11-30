@@ -66,6 +66,8 @@ module HTTPX
 
     def initialize: (Buffer buffer, Array[Request] pending, Options options) -> untyped
 
+    def can_buffer_pending_requests?: () -> bool
+
     def manage_connection: (Request request, Response response) -> void
 
     def disable: () -> void

@@ -171,16 +171,15 @@ module HTTPX
                 @parser = nil
               end
 
-              if enable_proxy_tunnel
-                protocol = @options.proxy.protocol
-                parser_options = @options.merge(max_concurrent_requests: 1)
+              protocol = if enable_proxy_tunnel
+                # CONNECT request may be over HTTP/1.1, but the tunneled connection may be over h2
+                @options.proxy.protocol
               else
-                protocol = @options.fallback_protocol
-                parser_options = @options
+                @options.fallback_protocol
               end
 
               @tunnel_parser = @parser =
-                parser = parser_type(protocol).new(@write_buffer, @pending, parser_options)
+                parser = parser_type(protocol).new(@write_buffer, @pending, @options)
               parser.extend(ProxyParser)
               parser.on(:request_accepted, &method(:set_request_timeouts))
               parser.on(:response, &method(:__http_on_connect))
