@@ -15,8 +15,20 @@ module HTTPX
         @parts = to_parts(form)
       end
 
+      def initialize_dup(orig)
+        super
+        @buffer = "".b
+        @part_index = 0
+        @parts = @parts.map { |part| copy_part(part) }
+      end
+
       def content_type
         "multipart/form-data; boundary=#{@boundary}"
+      end
+
+      # whether a copy reads every part without consuming the original's.
+      def replayable?
+        @parts.all? { |part| part.is_a?(StringIO) || file_with_path?(part) }
       end
 
       def to_s
@@ -50,6 +62,20 @@ module HTTPX
       end
 
       private
+
+      def copy_part(part)
+        if part.is_a?(StringIO)
+          StringIO.new(part.string)
+        elsif file_with_path?(part)
+          File.open(part.path, File::RDONLY, encoding: Encoding::BINARY)
+        else
+          part
+        end
+      end
+
+      def file_with_path?(part)
+        part.respond_to?(:path) && (path = part.path) && File.file?(path)
+      end
 
       def to_parts(form)
         params = form.each_with_object([]) do |(key, val), aux|

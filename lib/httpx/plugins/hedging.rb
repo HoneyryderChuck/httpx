@@ -45,12 +45,14 @@ module HTTPX
 
         def do_request(request, connection, selector)
           super.tap do
-            # forego hedging if the connection is already open, or if
-            # the connection is scheduled for DNS resolution, as pending requests
-            # will be hedged afterwards.
-            next if connection.open? || !connection.addresses?
+            # connections scheduled for DNS resolution hedge their pending requests afterwards.
+            next unless connection.addresses?
 
-            hedge_request!(request, connection, selector)
+            if connection.open?
+              hedge_request_on_open_connection!(request, connection, selector)
+            else
+              hedge_request!(request, connection, selector)
+            end
           end
         end
 
@@ -78,6 +80,8 @@ module HTTPX
         end
 
         def hedge_request!(request, connection, selector)
+          return unless request.body.replayable?
+
           hedge_after = when_to_hedge(request)
 
           if hedge_after&.positive?
@@ -98,6 +102,29 @@ module HTTPX
           else
             request.hedge_request = hedge_request = request.dup
             hedge_connection(connection).send(hedge_request)
+          end
+        end
+
+        # an open connection may be serving other requests, so it isn't linked to a hedge connection
+        def hedge_request_on_open_connection!(request, connection, selector)
+          return unless request.body.replayable?
+
+          hedge_after = when_to_hedge(request)
+
+          return unless hedge_after&.positive?
+
+          cb = selector.after(hedge_after) do
+            next if request.response
+
+            request.hedge_request = hedge_request = request.dup
+            hedge_conn = connection.dup
+            hedge_conn.is_hedge_connection = true
+            hedge_conn.send(hedge_request)
+            select_connection(hedge_conn, selector)
+          end
+
+          request.once(:response) do
+            cb.cancel
           end
         end
 
@@ -139,6 +166,13 @@ module HTTPX
         def initialize(*)
           super
           @is_hedge_request = false
+          @hedge_error = nil
+        end
+
+        def initialize_dup(orig)
+          super
+          @hedge_request = @hedge_error = nil
+          @is_hedge_request = false
         end
 
         def hedge_request=(request)
@@ -156,6 +190,12 @@ module HTTPX
         def response=(response)
           return super unless @hedge_request # rubocop:disable Lint/ReturnInVoidContext
 
+          # a failure must not win the race while its pair can still succeed.
+          if response.is_a?(ErrorResponse) && @hedge_request.hedge_in_flight?
+            @hedge_error = response
+            return
+          end
+
           prev_response = @response
 
           begin
@@ -169,6 +209,8 @@ module HTTPX
           hedge_request = @hedge_request
 
           return super unless hedge_request
+
+          return if response.equal?(@hedge_error)
 
           return super unless hedge_request &&
                               (
@@ -187,24 +229,41 @@ module HTTPX
             hedge_request.emit(:refuse)
           end
         ensure
-          self.hedge_request = nil
+          self.hedge_request = nil unless response.equal?(@hedge_error)
+
+          # the copy's payload (e.g. its own file handle) isn't needed once it's done.
+          close if @is_hedge_request
+        end
+
+        protected
+
+        def hedge_in_flight?
+          @response.nil? && @hedge_error.nil?
         end
       end
 
       module ResponseMethods
         def finish!
-          connection = @request.connection
+          request = @request
+          connection = request.connection
 
           super
 
-          return unless connection && (hedge_connection = connection.hedge_connection)
+          return unless connection
 
-          # disconnect connection with its hedge, so that objects do not leak after
-          # they're not needed.
-          connection.hedge_connection = hedge_connection.hedge_connection = nil
+          # swap healthy connection if an inflight hedge connection won against the resident.
+          if (hedge_connection = connection.hedge_connection)
+            # disconnect connection with its hedge.
+            connection.hedge_connection = hedge_connection.hedge_connection = nil
+          elsif (pair = request.hedge_request) && !pair.response&.finished?
+            # the pair of a request hedged on an already open connection.
+            hedge_connection = pair.connection
+          end
+
+          return unless hedge_connection
 
           # remarking itself as the main connection, so that it's not discarded when
-          # going back to the pool.
+          # going back to the pool, and the slower one as the hedge, so that it isn't reused.
           connection.is_hedge_connection = false
           hedge_connection.is_hedge_connection = true
         end
@@ -254,6 +313,11 @@ module HTTPX
           end
         end
 
+        # hedge connections are discarded once their request settles, so they don't take new requests.
+        def match?(*)
+          !@is_hedge_connection && super
+        end
+
         # connections should not merge with their hedge connections
         def mergeable?(connection)
           super && connection.hedge_connection != self
@@ -261,7 +325,7 @@ module HTTPX
 
         def send(request)
           super.tap do
-            if @hedge_connection && !request.hedge_request
+            if @hedge_connection && !request.hedge_request && request.body.replayable?
               request.hedge_request = hedge_request = request.dup
               @hedge_connection.send(hedge_request)
             end

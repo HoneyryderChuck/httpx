@@ -68,6 +68,20 @@ module HTTPX
       end
     end
 
+    # the copy reads the payload as its encoder's copy does.
+    def initialize_dup(orig)
+      super
+      @body = __getobj__
+    end
+
+    # whether a copy of the body can be sent without consuming the original's payload.
+    def replayable?
+      return true if @body.nil?
+      return false if unbounded_body?
+
+      @body.replayable?
+    end
+
     def close
       @body.close if @body.respond_to?(:close)
     end
