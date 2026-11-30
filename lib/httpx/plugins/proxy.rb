@@ -204,15 +204,18 @@ module HTTPX
         end
 
         def find_connection(request_uri, selector, options)
-          if (next_proxy = request_uri.find_proxy)
-            return super(request_uri, selector, options.merge(proxy: Parameters.new(uri: next_proxy)))
+          # a proxy explicitly set via options takes precedence over the one set via environment variables.
+          next_proxy = @proxy_parameters&.uri
+
+          unless next_proxy
+            if (env_proxy = request_uri.find_proxy)
+              return super(request_uri, selector, options.merge(proxy: Parameters.new(uri: env_proxy)))
+            end
+
+            return super unless @proxy_parameters
+
+            raise ProxyError, "Failed to connect to proxy"
           end
-
-          return super unless @proxy_parameters
-
-          next_proxy = @proxy_parameters.uri
-
-          raise ProxyError, "Failed to connect to proxy" unless next_proxy
 
           raise ProxyError,
                 "#{next_proxy.scheme}: unsupported proxy protocol" unless options.supported_proxy_protocols.include?(next_proxy.scheme)
