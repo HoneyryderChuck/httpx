@@ -75,7 +75,7 @@ module Requests
         end
 
         define_method :to_io do
-          raise "socket error here"
+          raise Errno::EBADF, "socket error here"
         end
       end
     end

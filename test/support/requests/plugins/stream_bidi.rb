@@ -216,7 +216,7 @@ module Requests
           chunks = []
           error = nil
           reader = Thread.start do
-            Thread.abort_on_exception = true
+            Thread.current.abort_on_exception = true
             response.each do |chunk|
               chunks << chunk
             end
