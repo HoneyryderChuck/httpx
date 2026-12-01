@@ -48,6 +48,23 @@ class EnvProxyTest < Minitest::Test
     end
   end
 
+  def test_explicit_proxy_takes_precedence_over_env
+    explicit_proxy = ENV["HTTPX_SOCKS5_PROXY"]
+
+    HTTPX.plugin(SessionWithPool).with_proxy(uri: explicit_proxy).wrap do |http|
+      response = http.get("https://#{httpbin}/get")
+      verify_status(response, 200)
+      verify_body_length(response)
+
+      connections = http.connections
+
+      assert connections.size == 1
+      peer = connections.first.peer
+      proxy_uri = URI(explicit_proxy)
+      assert [peer.host, peer.port] == [proxy_uri.host, proxy_uri.port], "expected #{peer} to be #{proxy_uri}"
+    end
+  end
+
   def test_multiple_get_no_concurrency
     uri = "https://nghttp2/get"
 
