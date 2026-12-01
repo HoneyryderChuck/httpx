@@ -19,7 +19,7 @@ module Requests
       end
 
       def test_plugin_http_http_proxy
-        return unless origin.start_with?("http://")
+        return if tls?
 
         session = HTTPX.plugin(SessionWithPool)
                        .plugin(:proxy, fallback_protocol: "http/1.1")
@@ -37,7 +37,7 @@ module Requests
       end
 
       def test_plugin_http_no_proxy
-        return unless origin.start_with?("http://")
+        return if tls?
 
         session = HTTPX.plugin(SessionWithPool)
                        .plugin(:proxy)
@@ -408,7 +408,7 @@ module Requests
       end
 
       def test_plugin_http_proxy_connection_coalescing
-        return unless origin.start_with?("https://")
+        return unless tls?
 
         coalesced_origin = "https://#{ENV["HTTPBIN_COALESCING_HOST"]}"
         HTTPX.plugin(SessionWithPool).plugin(:proxy).with_proxy(uri: http_proxy).wrap do |http|
@@ -436,7 +436,7 @@ module Requests
       end if ENV.key?("HTTPBIN_COALESCING_HOST")
 
       def test_plugin_http_proxy_redirect_305
-        return unless origin.start_with?("http://")
+        return if tls?
 
         start_test_servlet(ProxyServer) do |proxy|
           start_test_servlet(ProxyRedirectorServer, proxy.origin) do |server|

@@ -38,7 +38,7 @@ module Requests
       end
 
       def test_plugin_follow_redirects_on_post_307
-        return unless origin.start_with?("http://")
+        return if tls?
 
         start_test_servlet(Redirector307Server) do |server|
           uri = "#{server.origin}/307"
@@ -131,7 +131,7 @@ module Requests
       end
 
       def test_plugin_follow_insecure_no_insecure_downgrade
-        return unless origin.start_with?("https")
+        return unless tls?
 
         session = HTTPX.plugin(:follow_redirects).max_redirects(1)
         response = session.get(insecure_redirect_uri)
@@ -148,7 +148,7 @@ module Requests
       end
 
       def test_plugin_follow_redirects_removes_authorization_header
-        return unless origin.start_with?("http://")
+        return if tls?
 
         session = HTTPX.plugin(:follow_redirects).with(headers: { "authorization" => "Bearer SECRET" })
 

@@ -6,7 +6,7 @@ module Requests
       using HTTPX::URIExtensions
 
       def test_plugin_circuit_breaker_lifecycles
-        return unless origin.start_with?("http://")
+        return if tls?
 
         unknown_uri = "http://www.qwwqjqwdjqiwdj.com"
 
@@ -36,7 +36,7 @@ module Requests
       end
 
       def test_plugin_circuit_breaker_reset_attempts
-        return unless origin.start_with?("http://")
+        return if tls?
 
         unknown_uri = URI("http://www.qwwqjqwdjqiwdj.com")
 
@@ -71,7 +71,7 @@ module Requests
       end
 
       def test_plugin_circuit_breaker_on_circuit_open
-        return unless origin.start_with?("http://")
+        return if tls?
 
         unknown_uri = "http://www.qwwqjqwdjqiwdj.com"
 

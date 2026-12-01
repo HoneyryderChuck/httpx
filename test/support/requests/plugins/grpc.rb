@@ -35,7 +35,7 @@ module Requests
       end
 
       def test_plugin_grpc_call_credentials
-        return unless origin.start_with?("https")
+        return unless tls?
 
         call_credentials = -> { { "k1" => "updated-k1" } }
         no_marshal = proc { |x| x }

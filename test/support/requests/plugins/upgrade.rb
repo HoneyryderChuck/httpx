@@ -4,7 +4,7 @@ module Requests
   module Plugins
     module Upgrade
       def test_plugin_upgrade_h2
-        return unless origin.start_with?("https://")
+        return unless tls?
 
         start_test_servlet(H2Upgrade, alpn_protocols: %w[http/1.1 h2]) do |server|
           http = HTTPX.plugin(SessionWithPool)
@@ -32,7 +32,7 @@ module Requests
       end unless RUBY_ENGINE == "jruby"
 
       def test_plugin_upgrade_websockets
-        return unless origin.start_with?("http://")
+        return if tls?
 
         http = HTTPX.plugin(SessionWithPool).plugin(:upgrade)
 

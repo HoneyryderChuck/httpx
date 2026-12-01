@@ -105,7 +105,7 @@ begin
     def grpc_plugin
       grpc = HTTPX.plugin(:grpc)
 
-      grpc = grpc.with_channel_credentials(*channel_credentials_paths, hostname: "foo.test.google.fr") if origin.start_with?("https")
+      grpc = grpc.with_channel_credentials(*channel_credentials_paths, hostname: "foo.test.google.fr") if tls?
 
       grpc
     end
@@ -113,7 +113,7 @@ begin
     def run_rpc(service, server_args: {})
       @rpc_server = ::GRPC::RpcServer.new(server_args: server_args.merge("grpc.so_reuseport" => 0))
 
-      cred = origin.start_with?("https") ? server_credentials : :this_port_is_insecure
+      cred = tls? ? server_credentials : :this_port_is_insecure
 
       server_port = @rpc_server.add_http2_port("localhost:0", cred)
       @rpc_server.handle(service)
@@ -127,7 +127,7 @@ begin
     def run_request_response(resp, status, marshal: nil, server_args: {}, server_initial_md: {}, server_trailing_md: {})
       @grpc_server = ::GRPC::Core::Server.new(server_args.merge("grpc.so_reuseport" => 0))
 
-      cred = origin.start_with?("https") ? server_credentials : :this_port_is_insecure
+      cred = tls? ? server_credentials : :this_port_is_insecure
 
       server_port = @grpc_server.add_http2_port("localhost:0", cred)
 

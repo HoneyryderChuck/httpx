@@ -96,7 +96,7 @@ module Requests
     # regression test
     def test_compression_no_content_length
       # run this only for http/1.1 mode, as this is a local test server
-      return unless origin.start_with?("http://")
+      return if tls?
 
       start_test_servlet(NoContentLengthServer) do |server|
         uri = build_uri("/", server.origin)
