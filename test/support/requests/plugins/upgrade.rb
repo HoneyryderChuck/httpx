@@ -54,7 +54,7 @@ module Requests
         sleep 2
 
         echo_messages = websocket.messages
-        assert echo_messages.size >= 3
+        assert echo_messages.size >= 3, "unexpected messages: #{echo_messages}"
         assert echo_messages.include?("handshake")
         assert echo_messages.include?("ping")
         assert echo_messages.include?("pong")
