@@ -40,6 +40,8 @@ module HTTPX
 
         attr_accessor is_hedge_connection: bool
 
+        def diagnostics: () -> String
+
         def hedge_connection=: (connectionHedging? connection) -> void
 
         def match?: (http_uri uri, Options options) -> bool

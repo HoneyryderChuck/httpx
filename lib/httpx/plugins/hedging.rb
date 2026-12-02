@@ -323,6 +323,10 @@ module HTTPX
           super && connection.hedge_connection != self
         end
 
+        def diagnostics
+          "#{super},hedge?:#{@is_hedge_connection},hedge-connection:#{@hedge_connection&.object_id.inspect}"
+        end
+
         def send(request)
           super.tap do
             if @hedge_connection && !request.hedge_request && request.body.replayable?
