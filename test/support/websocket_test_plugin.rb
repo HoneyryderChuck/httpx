@@ -25,9 +25,11 @@ class WSDriver < WebSocket::Driver::Hybi
     @headers["Sec-WebSocket-Extensions"] = extensions if extensions
   end
 
-  def start(bytes)
+  # overrides https://github.com/faye/websocket-driver-ruby/blob/main/lib/websocket/driver/hybi.rb#L86
+  def start
+    @stage = 0
     open
-    parse(bytes)
+    true
   end
 
   def validate(headers)
@@ -79,10 +81,12 @@ class WSCLient
   end
 
   def start(bytes)
-    @driver.start(bytes)
+    @driver.start
+    @driver.parse(bytes)
     @thread = Thread.new do
+      Thread.current.abort_on_exception = true
       until @closed
-        bytes = @io.read(1)
+        bytes = @io.readpartial(1024)
         @driver.parse(bytes)
       end
     end

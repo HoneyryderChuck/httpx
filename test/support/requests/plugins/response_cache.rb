@@ -62,7 +62,7 @@ module Requests
       end
 
       def test_plugin_response_cache_do_not_store_on_no_store_header
-        return if origin.start_with?("https")
+        return if tls?
 
         start_test_servlet(ResponseCacheServer) do |server|
           cache_client = HTTPX.plugin(:response_cache)

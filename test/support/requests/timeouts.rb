@@ -28,7 +28,7 @@ module Requests
     end
 
     def test_session_timeouts_read_timeout_requests_queued_during_handshake
-      return unless origin.start_with?("https")
+      return unless tls?
 
       session = HTTPX.plugin(RequestTimeoutsRegistrations).with(timeout: { read_timeout: 1 })
       # all requests are queued while the HTTP/2 handshake is going on; the slow ones are sent after the first one.

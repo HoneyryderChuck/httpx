@@ -5,10 +5,17 @@ require_relative "test"
 
 class ConnectProxyServer < WEBrick::HTTPProxyServer
   def initialize(options = {})
-    super({
+    default_options = {
       :BindAddress => "127.0.0.1",
       :Port => 0,
-    }.merge(options))
+    }
+
+    unless options.delete(:debug)
+      default_options[:AccessLog] = []
+      default_options[:Logger] = Logger.new(File::NULL)
+    end
+
+    super(default_options.merge(options))
   end
 
   def origin

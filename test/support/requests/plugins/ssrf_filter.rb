@@ -12,7 +12,7 @@ module Requests
       end
 
       def test_plugin_ssrf_filter_not_allowed_scheme
-        return unless origin.start_with?("http://")
+        return if tls?
 
         session = HTTPX.plugin(:ssrf_filter, allowed_schemes: %w[https])
         response = session.get("#{scheme}localhost/get")

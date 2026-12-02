@@ -38,7 +38,7 @@ module Requests
     end
 
     def test_errors_connect_timeout_tries_next_address
-      return unless origin.start_with?("http://")
+      return if tls?
 
       start_test_servlet(TestServer) do |server|
         server.mount_proc("/") { |_req, res| res.body = "ok" }

@@ -116,7 +116,7 @@ module Requests
       end if ENV.key?("HTTPBIN_COALESCING_HOST")
 
       def test_persistent_with_io
-        return unless origin.start_with?("https")
+        return unless tls?
 
         io = origin_io
         uri = build_uri("/get")
@@ -141,7 +141,7 @@ module Requests
       end
 
       def test_persistent_retry_http1_ping_timeout_is_just_a_forced_reconnect
-        return unless origin.start_with?("https")
+        return unless tls?
 
         begin
           start_test_servlet(KeepAliveServer, tls: true) do |server|
@@ -180,7 +180,7 @@ module Requests
       end
 
       def test_persistent_retry_http2_ping_timeout
-        return unless origin.start_with?("https")
+        return unless tls?
 
         start_test_servlet(DelayedPingServer, ping_delay: 2) do |server|
           http = HTTPX.plugin(SessionWithPool)
@@ -248,7 +248,7 @@ module Requests
       end
 
       def test_persistent_proxy_retry_http2_goaway
-        return unless origin.start_with?("https")
+        return unless tls?
 
         start_test_servlet(KeepAlivePongThenGoawayServer) do |server|
           start_test_servlet(ProxyServer) do |proxy|
@@ -273,7 +273,7 @@ module Requests
 
       unless RUBY_ENGINE != "jruby" || JRUBY_VERSION >= "10.0.0.0"
         def test_persistent_on_stream_close_get_retried
-          return unless origin.start_with?("https")
+          return unless tls?
 
           start_test_servlet(CloseAfterXThenDelaySeconds, seconds_to_close: 1) do |server|
             uri = "#{server.origin}/"
@@ -300,7 +300,7 @@ module Requests
         end
 
         def test_persistent_on_stream_close_post_body_string_retried
-          return unless origin.start_with?("https")
+          return unless tls?
 
           start_test_servlet(CloseAfterXThenDelaySeconds, seconds_to_close: 1) do |server|
             uri = "#{server.origin}/"
@@ -327,7 +327,7 @@ module Requests
         end
 
         def test_persistent_on_stream_close_post_body_stringio_retried
-          return unless origin.start_with?("https")
+          return unless tls?
 
           start_test_servlet(CloseAfterXThenDelaySeconds, seconds_to_close: 1) do |server|
             uri = "#{server.origin}/"
@@ -354,7 +354,7 @@ module Requests
         end
 
         def test_persistent_on_stream_close_post_body_file_retried
-          return unless origin.start_with?("https")
+          return unless tls?
 
           start_test_servlet(CloseAfterXThenDelaySeconds, seconds_to_close: 1) do |server|
             uri = "#{server.origin}/"
@@ -392,7 +392,7 @@ module Requests
         end
 
         def test_persistent_on_stream_close_post_body_multipart_retried
-          return unless origin.start_with?("https")
+          return unless tls?
 
           start_test_servlet(CloseAfterXThenDelaySeconds, seconds_to_close: 1) do |server|
             uri = "#{server.origin}/"
@@ -425,7 +425,7 @@ module Requests
       end
 
       def test_persistent_graceful_goaway_followed_by_in_flight_response_keeps_connection_usable
-        return unless origin.start_with?("https")
+        return unless tls?
 
         start_test_servlet(GracefulGoawayDrainServer) do |server|
           uri = "#{server.origin}/"
@@ -451,7 +451,7 @@ module Requests
       end
 
       def test_persistent_graceful_goaway_waits_for_inflight_stream_frames_across_several_reads
-        return unless origin.start_with?("https")
+        return unless tls?
 
         start_test_servlet(DelayedGoawayDrainServer, mode: :split) do |server|
           http = HTTPX.plugin(SessionWithPool)
@@ -476,7 +476,7 @@ module Requests
       end
 
       def test_persistent_graceful_goaway_closes_connection_after_draining_large_response
-        return unless origin.start_with?("https")
+        return unless tls?
 
         start_test_servlet(DelayedGoawayDrainServer, mode: :large, body_size: 300_000) do |server|
           http = HTTPX.plugin(SessionWithPool)
@@ -500,7 +500,7 @@ module Requests
       end
 
       def test_persistent_graceful_goaway_reroutes_unprocessed_requests_after_inflight_ones_complete
-        return unless origin.start_with?("https")
+        return unless tls?
 
         start_test_servlet(DelayedGoawayDrainServer, mode: :mixed) do |server|
           http = HTTPX.plugin(SessionWithPool)
@@ -525,7 +525,7 @@ module Requests
       end
 
       def test_persistent_graceful_goaway_reroutes_queued_requests_with_no_inflight_streams
-        return unless origin.start_with?("https")
+        return unless tls?
 
         start_test_servlet(DelayedGoawayDrainServer, mode: :queued, max_concurrent_streams: 1) do |server|
           http = HTTPX.plugin(SessionWithPool)
@@ -552,7 +552,7 @@ module Requests
       end
 
       def test_persistent_inactive_connection_reopens_when_parser_queues_the_request
-        return unless origin.start_with?("https")
+        return unless tls?
 
         uri = build_uri("/get")
         http = HTTPX.plugin(SessionWithPool).plugin(:persistent)

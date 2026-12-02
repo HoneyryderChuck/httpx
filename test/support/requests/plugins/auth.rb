@@ -273,7 +273,7 @@ module Requests
       if RUBY_VERSION < "3.1.0"
         # TODO: enable again once ruby-openssl 3 supports legacy ciphers
         def test_plugin_ntlm_auth
-          return if origin.start_with?("https")
+          return if tls?
 
           start_test_servlet(NTLMServer) do |server|
             uri = "#{server.origin}/"
@@ -301,7 +301,7 @@ module Requests
       # NTLMv2
 
       def test_plugin_ntlm_v2_auth
-        return if origin.start_with?("https")
+        return if tls?
 
         start_test_servlet(NTLMServer) do |server|
           uri = "#{server.origin}/"
@@ -314,7 +314,7 @@ module Requests
       end
 
       def test_plugin_ntlm_v2_auth_with_domain
-        return if origin.start_with?("https")
+        return if tls?
 
         start_test_servlet(NTLMServer) do |server|
           uri = "#{server.origin}/"
