@@ -43,7 +43,7 @@ module HTTPX
 
       def terminate: () -> void
 
-      def inflight?: () -> bool
+      def inflight?: () -> boolish
 
       def handle_socket_timeout: (interval interval) -> void
 
