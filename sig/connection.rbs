@@ -88,6 +88,8 @@ module HTTPX
 
     def io_connected?: () -> boolish
 
+    def diagnostics: () -> String
+
     def inflight?: () -> boolish
 
     def closed_for_select?: () -> bool

@@ -46,6 +46,7 @@ module HTTPX
     @is_timer_interval: bool
     @busy_iterations: Integer
     @last_select_registered: Integer?
+    @terminating: Array[selectable]?
 
     def each: () -> ::Enumerator[selectable, self]
             | () { (selectable) -> void } -> self

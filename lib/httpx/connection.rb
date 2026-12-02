@@ -223,6 +223,28 @@ module HTTPX
       @state == :closed
     end
 
+    # used in error messages when the selector loop gets corrupted.
+    def diagnostics
+      parser = @parser
+      protocol =
+        case parser
+        when HTTP1 then "h1"
+        when HTTP2 then "h2"
+        end
+      state = +"parser:#{protocol}"
+      if parser
+        state << ",parser-interests:#{parser.interests.inspect},parser-empty?:#{parser.empty?}," \
+                 "parser-pending:#{parser.pending.size}"
+        state << ",parser-requests:#{parser.requests.size}" if parser.respond_to?(:requests)
+        state << ",parser-streams:#{parser.streams.size}" if parser.respond_to?(:streams)
+      end
+      state << ",write-buffer:#{@write_buffer.bytesize},exhausted:#{@exhausted}," \
+               "connected-at:#{@connected_at.inspect},timeout:#{@timeout.inspect}," \
+               "current-selector:#{@current_selector&.object_id.inspect}," \
+               "sibling:#{@sibling&.object_id.inspect},coalesced:#{@coalesced_connection&.object_id.inspect}"
+      state
+    end
+
     def inflight?
       @parser && (
         # parser may be dealing with other requests (possibly started from a different fiber)

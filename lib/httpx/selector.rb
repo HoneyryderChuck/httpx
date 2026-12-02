@@ -43,6 +43,7 @@ module HTTPX
       @is_timer_interval = false
       @busy_iterations = 0
       @last_select_registered = nil
+      @terminating = nil
     end
 
     def empty?
@@ -105,11 +106,16 @@ module HTTPX
         sel.current_selector != self
       end
 
+      @terminating = selectables
+
       until selectables.empty?
         next_tick
 
         selectables &= @selectables
+        @terminating = selectables
       end
+    ensure
+      @terminating = nil
     end
 
     def find_resolver(options)
@@ -380,7 +386,8 @@ module HTTPX
         when Connection
           state << ",origin:#{sel.origin},pending:#{sel.pending.size}," \
                    "io-state:#{sel.io&.state.inspect},io-interests:#{sel.io&.interests.inspect}," \
-                   "in-session:#{!sel.current_session.nil?}"
+                   "in-session:#{!sel.current_session.nil?},current-selector?:#{sel.current_selector.equal?(self)}," \
+                   "#{sel.diagnostics}"
         when Resolver::Resolver
           num_connections = 0
           sel.each_connection { num_connections += 1 }
@@ -404,6 +411,7 @@ module HTTPX
         "next-interval-at:#{@timers.instance_variable_get(:@next_interval_at).inspect}," \
         "last-select-registered:#{@last_select_registered.inspect}," \
         "num-selectables:#{@selectables.size}," \
+        "terminating:#{@terminating&.map(&:object_id).inspect}," \
         "selectables:[#{selectables_state}]" \
         ")"
     end
