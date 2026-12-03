@@ -2,11 +2,17 @@ module HTTPX
   module Plugins
     module GRPC
       class Call
+        attr_writer encoder: _Callable
         attr_writer decoder: _Callable
 
         @response: Response | StreamResponse
+        @request: (Request & StreamBidi::RequestMethods)?
         @consumed: bool
         @grpc_response: Enumerator[String] | String
+
+        def <<: (untyped message) -> self
+
+        def close: () -> void
 
         def metadata: () -> headers
 
@@ -14,7 +20,7 @@ module HTTPX
 
         private
 
-        def initialize: (Response | StreamResponse response) -> untyped
+        def initialize: (Response | StreamResponse response, ?(Request & StreamBidi::RequestMethods)? request) -> untyped
 
         def grpc_response: () -> grpc_response
       end

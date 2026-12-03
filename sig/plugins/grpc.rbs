@@ -50,7 +50,7 @@ module HTTPX
 
         def build_stub: (string origin, ?service: _ToS, ?compression: compression_option) -> instance
 
-        def execute:  (_ToS rpc_method, grpc_message input, ?deadline: Integer, ?metadata: headers_input, **untyped) -> Call
+        def execute:  (_ToS rpc_method, grpc_message input, ?deadline: Integer, ?metadata: headers_input, ?bidi: bool, **untyped) -> Call
 
         private
 

@@ -30,6 +30,7 @@ begin
     rpc :a_client_streaming_rpc, stream(EchoMsg), EchoMsg
     rpc :a_server_streaming_rpc, EchoMsg, stream(EchoMsg)
     rpc :a_bidi_rpc, stream(EchoMsg), stream(EchoMsg)
+    rpc :an_echo_bidi_rpc, stream(EchoMsg), stream(EchoMsg)
 
     def check_peer_cert(call)
       # error_msg = "want:\n#{client_cert}\n\ngot:\n#{call.peer_cert}"
@@ -63,6 +64,14 @@ begin
       requests.each { |r| GRPC.logger.info(r) }
       call.send_initial_metadata
       [EchoMsg.new(msg: "bidi pong"), EchoMsg.new(msg: "bidi pong")]
+    end
+
+    # replies to each request as soon as it's read.
+    def an_echo_bidi_rpc(requests, call)
+      check_peer_cert(call)
+      Enumerator.new do |y|
+        requests.each { |r| y << EchoMsg.new(msg: r.msg.sub("ping", "pong")) }
+      end
     end
   end
 
