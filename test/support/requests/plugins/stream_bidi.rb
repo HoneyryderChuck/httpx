@@ -3,6 +3,8 @@
 module Requests
   module Plugins
     module StreamBidi
+      include FiberSchedulerTestHelpers
+
       def test_plugin_stream_bidi
         uri = build_uri("/get")
         session = HTTPX.plugin(:stream_bidi)
@@ -201,6 +203,7 @@ module Requests
 
           session = HTTPX.plugin(:stream_bidi)
                          .plugin(:retries, retry_change_requests: true, max_retries: 2)
+                         .with(timeout: { write_timeout: 3 })
 
           request = session.build_request(
             "POST",
@@ -216,10 +219,11 @@ module Requests
           chunks = []
           error = nil
           reader = Thread.start do
-            Thread.current.abort_on_exception = true
             response.each do |chunk|
               chunks << chunk
             end
+          rescue StandardError => e
+            error = e
           end
 
           # Continue writing data - this is where the callback leak bug manifests
@@ -291,6 +295,115 @@ module Requests
           refute response.is_a?(HTTPX::ErrorResponse), "expected successful response"
           assert chunks.size >= 1, "expected to receive response chunks"
         end
+      end
+
+      def test_plugin_stream_bidi_read
+        start_test_servlet(Bidi, tls: false) do |server|
+          session = HTTPX.plugin(:stream_bidi).with(timeout: { request_timeout: 5 })
+          request = build_bidi_request(session, server, "started")
+          response = session.request(request)
+
+          started_msg = bidi_reply("started")
+
+          # requests and responses interleave in the same thread.
+          assert response.read(started_msg.bytesize) == started_msg
+          3.times do |i|
+            request << bidi_msg("ping#{i}")
+            reply = bidi_reply("ping#{i}")
+            assert response.read(reply.bytesize) == reply
+          end
+          request.close
+          assert response.read == "", "read() should return an empty string at EOF"
+          verify_status(response, 200)
+        end
+      end
+
+      def test_plugin_stream_bidi_write_before_read
+        start_test_servlet(Bidi, tls: false) do |server|
+          session = HTTPX.plugin(:stream_bidi).with(timeout: { request_timeout: 5 })
+          request = build_bidi_request(session, server, "started")
+          response = session.request(request)
+
+          started = bidi_reply("started")
+          # buffered before the request is sent.
+          request << bidi_msg("early")
+          assert response.read(started.bytesize) == started
+          request << bidi_msg("late")
+          request.close
+          assert response.read == bidi_reply("early") + bidi_reply("late")
+        end
+      end
+
+      def test_plugin_stream_bidi_read_with_writes_from_separate_thread
+        start_test_servlet(Bidi, tls: false) do |server|
+          session = HTTPX.plugin(:stream_bidi).with(timeout: { request_timeout: 10 })
+          request = build_bidi_request(session, server, "started")
+          response = session.request(request)
+          messages = Array.new(50) { |i| "msg#{i}" }
+
+          # writes as fast as possible, while the main thread reads.
+          writer = Thread.start do
+            messages.each { |m| request << bidi_msg(m) }
+            request.close
+          end
+
+          payload = response.read
+          writer.join
+
+          assert payload == ["started", *messages].map { |m| bidi_reply(m) }.join,
+                 "unexpected payload: #{payload.inspect}"
+        end
+      end
+
+      def test_plugin_stream_bidi_read_fiber_concurrency
+        start_test_servlet(Bidi, tls: false) do |server|
+          session = HTTPX.plugin(:fiber_concurrency).plugin(:stream_bidi).with(timeout: { request_timeout: 5 })
+          request = build_bidi_request(session, server, "started")
+          events = []
+
+          started = bidi_reply("started")
+          ping = bidi_reply("ping")
+
+          with_test_fiber_scheduler do
+            response = session.request(request)
+
+            Fiber.schedule do
+              events << response.read(started.bytesize)
+              # blocks this fiber only, until the writer fiber sends the next message.
+              events << response.read(ping.bytesize)
+              events << response.read
+            end
+
+            Fiber.schedule do
+              sleep 0.5
+              events << :writer
+              request << bidi_msg("ping")
+              request.close
+            end
+          end
+
+          assert events == [started, :writer, ping, ""], "unexpected events: #{events.inspect}"
+        end
+      end if Fiber.respond_to?(:set_scheduler)
+
+      private
+
+      def build_bidi_request(session, server, message)
+        session.build_request(
+          "POST",
+          "#{server.origin}/",
+          headers: { "content-type" => "application/x-ndjson" },
+          body: [bidi_msg(message)],
+          stream: true
+        )
+      end
+
+      def bidi_msg(message)
+        JSON.dump(message: message) << "\n"
+      end
+
+      def bidi_reply(message)
+        JSON.dump(processed: { message: message }) << "\n"
       end
     end
   end

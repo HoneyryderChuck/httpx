@@ -6,21 +6,11 @@ module HTTPX
       def self.extra_options: (Options) -> (Options)
 
       module HTTP2Methods
-        @lock: Thread::Mutex
+        def interests: () -> io_interests?
 
         private
 
-        def handle_stream: (::HTTP2::Stream stream, Request & RequestMethods request) -> void
-
         def end_stream?: (Request & RequestMethods request, String? next_chunk) -> void
-      end
-
-      class BidiBuffer < Buffer
-        @buffer_mutex: Thread::Mutex
-        @oob_mutex: Thread::Mutex
-        @oob_buffer: String
-
-        def rebuffer: () -> void
       end
 
       class Signal
@@ -37,25 +27,48 @@ module HTTPX
 
       module InstanceMethods
         @signal: Signal
+
+        private
+
+        def send_request: (Request & RequestMethods request, Selector selector, ?Options options) ?{ (Connection) -> void } -> void
       end
 
       module RequestMethods
-        attr_accessor headers_sent: bool
+        attr_writer signal: Signal?
 
         @closed: bool
-        @flush_buffer_on_body_cb: ^() -> void | nil
-        @mutex: Thread::Mutex
-
-        def flush_buffer_on_body: { () -> void } -> void
+        @close_requested: bool
+        @chunks: Thread::Queue[String | :eostream]
+        @signal: Signal?
 
         def closed?: () -> bool
+
+        def chunks_pending?: () -> bool
+
+        def <<: (String chunk) -> self
+
+        def drain_body: () -> String?
+
+        private
+
+        def flush_chunks: () -> void
       end
 
       module RequestBodyMethods
       end
 
       module ConnectionMethods
-        @write_buffer: BidiBuffer
+        attr_writer signal: Signal?
+
+        @signal: Signal
+        @consuming: bool
+        @consumer_thread: Thread?
+
+        def flush_chunks: () -> bool
+
+        private
+
+        def consume: () -> void
       end
 
     end
