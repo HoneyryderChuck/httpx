@@ -17,67 +17,24 @@ module HTTPX
       # the stream is kept open; it must be explicitly closed by the end user.
       #
       module HTTP2Methods
-        def initialize(*)
-          super
-          @lock = Thread::Mutex.new
-        end
+        def interests
+          ints = super
 
-        %i[close empty? exhausted? send <<].each do |lock_meth|
-          class_eval(<<-METH, __FILE__, __LINE__ + 1)
-            # lock.aware version of +#{lock_meth}+
-            def #{lock_meth}(*)                # def close(*)
-              return super unless @options.stream
+          # signals :w when there are request chunks to send.
+          return ints unless @options.stream && @streams.any? { |request, _| request.chunks_pending? }
 
-              return super if @lock.owned?
-
-              # small race condition between
-              # checking for ownership and
-              # acquiring lock.
-              # TODO: fix this at the parser.
-              @lock.synchronize { super }
-            end
-          METH
+          ints.nil? || ints == :w ? :w : :rw
         end
 
         private
 
-        %i[join_headers join_trailers join_body].each do |lock_meth|
-          class_eval(<<-METH, __FILE__, __LINE__ + 1)
-            # lock.aware version of +#{lock_meth}+
-            private def #{lock_meth}(*)                # private def join_headers(*)
-              return super unless @options.stream
-
-              return super if @lock.owned?
-
-              # small race condition between
-              # checking for ownership and
-              # acquiring lock.
-              # TODO: fix this at the parser.
-              @lock.synchronize { super }
-            end
-          METH
-        end
-
-        def handle_stream(stream, request)
-          return super unless @options.stream
-
-          request.flush_buffer_on_body do
-            next unless request.headers_sent
-
-            handle(request, stream)
-
-            emit(:flush_buffer)
-          end
-          super
-        end
-
-        # when there ain't more chunks, it makes the buffer as full.
-        def send_chunk(request, stream, chunk, next_chunk)
+        # when there ain't more chunks to send, and the request hasn't been closed, it waits for more chunks to be buffered.
+        def join_body(stream, request)
           return super unless @options.stream
 
           super
 
-          return if next_chunk
+          return if request.closed? || request.drain_error
 
           request.transition(:waiting_for_chunk)
           throw(:buffer_full)
@@ -88,56 +45,6 @@ module HTTPX
           return super unless @options.stream
 
           request.closed? && next_chunk.nil?
-        end
-      end
-
-      # BidiBuffer is a thread-safe Buffer which can receive data from any thread.
-      #
-      # It uses a dual-buffer strategy with mutex protection:
-      # - +@buffer+ is the main buffer, protected by +@buffer_mutex+
-      # - +@oob_buffer+ receives data when +@buffer_mutex+ is contended
-      #
-      # This allows non-blocking writes from any thread while maintaining thread safety.
-      class BidiBuffer < Buffer
-        def initialize(*)
-          super
-          @buffer_mutex = Thread::Mutex.new
-          @oob_mutex = Thread::Mutex.new
-          @oob_buffer = "".b
-        end
-
-        # buffers the +chunk+ to be sent (thread-safe, non-blocking)
-        def <<(chunk)
-          if @buffer_mutex.try_lock
-            begin
-              super
-            ensure
-              @buffer_mutex.unlock
-            end
-          else
-            # another thread holds the lock, use OOB buffer to avoid blocking
-            @oob_mutex.synchronize { @oob_buffer << chunk }
-          end
-        end
-
-        # reconciles the main and secondary buffer (thread-safe, callable from any thread).
-        def rebuffer
-          @buffer_mutex.synchronize do
-            @oob_mutex.synchronize do
-              return if @oob_buffer.empty?
-
-              @buffer << @oob_buffer
-              @oob_buffer.clear
-            end
-          end
-        end
-
-        Buffer.instance_methods - Object.instance_methods - %i[<<].each do |meth|
-          class_eval(<<-MOD, __FILE__, __LINE__ + 1)
-            def #{meth}(*) # def empty?
-              @buffer_mutex.synchronize { super }
-            end
-          MOD
         end
       end
 
@@ -172,13 +79,16 @@ module HTTPX
         def wakeup
           return if @closed
 
-          @pipe_write.write("\0")
+          @pipe_write.write_nonblock("\0", exception: false)
+        rescue IOError, Errno::EPIPE
+          # pipe was closed
+          nil
         end
 
         def call
           return if @closed
 
-          @pipe_read.readpartial(1)
+          @pipe_read.read_nonblock(4096, exception: false)
         end
 
         def initial_call; end
@@ -255,33 +165,36 @@ module HTTPX
 
           connection.signal = nil
         end
+
+        private
+
+        def send_request(request, *)
+          request.signal = @signal if request.options.stream
+
+          super
+        end
       end
 
-      # Adds synchronization to request operations which may buffer payloads from different
-      # threads.
       module RequestMethods
-        attr_accessor :headers_sent
+        attr_writer :signal
 
         def initialize(*)
           super
-          @headers_sent = false
-          @closed = false
-          @flush_buffer_on_body_cb = nil
-          @mutex = Thread::Mutex.new
+          @closed = @close_requested = false
+          # Request chunks are buffered in a queue, from which the connection pulls them once the selector loop
+          # is woken up.
+          @chunks = Thread::Queue.new
+          @signal = nil
         end
 
         def initialize_dup(orig)
           super
-          @headers_sent = false
-          @closed = false
-          @flush_buffer_on_body_cb = nil
-          @mutex = Thread::Mutex.new
+          @closed = @close_requested = false
+          @chunks = Thread::Queue.new
+          @signal = nil
         end
 
-        def flush_buffer_on_body(&cb)
-          @flush_buffer_on_body_cb = on(:body, &cb)
-        end
-
+        # whether the end of the stream has been sent.
         def closed?
           return super unless @options.stream
 
@@ -291,7 +204,12 @@ module HTTPX
         def can_buffer?
           return super unless @options.stream
 
-          super && @state != :waiting_for_chunk
+          super && (@state != :waiting_for_chunk || !@chunks.empty?)
+        end
+
+        # whether chunks were buffered while waiting for them.
+        def chunks_pending?
+          @state == :waiting_for_chunk && !@chunks.empty?
         end
 
         # overrides state management transitions to introduce an intermediate
@@ -300,57 +218,77 @@ module HTTPX
         def transition(nextstate)
           return super unless @options.stream
 
-          headers_sent = @headers_sent
-
           case nextstate
           when :idle
-            headers_sent = false
-
-            if @flush_buffer_on_body_cb
-              callbacks(:body).delete(@flush_buffer_on_body_cb)
-              @flush_buffer_on_body_cb = nil
+            # the request is going to be resent: if the end of the stream was already sent, it must be sent again.
+            if @closed
+              @closed = false
+              @chunks << :eostream
             end
           when :waiting_for_chunk
             return unless @state == :body
           when :body
-            case @state
-            when :headers
-              headers_sent = true
-            when :waiting_for_chunk
-              # HACK: to allow super to pass through
-              @state = :headers
-            end
+            # HACK: to allow super to pass through
+            @state = :headers if @state == :waiting_for_chunk
           end
 
-          super.tap do
-            # delay setting this up until after the first transition to :body
-            @headers_sent = headers_sent
-          end
+          super
         end
 
+        # buffers +chunk+ to be sent; it can be called from any thread or fiber.
         def <<(chunk)
-          @mutex.synchronize do
-            if @drainer
-              @body.clear if @body.respond_to?(:clear)
-              @drainer = nil
-            end
-            @body << chunk
+          # nothing can be sent after the end of the stream.
+          return self if @close_requested
 
-            transition(:body)
-          end
+          @chunks << chunk.dup
+
+          flush_chunks
+
+          self
         end
 
+        # buffers the end of the stream.
         def close
           return super unless @options.stream
 
-          @mutex.synchronize do
-            return if @closed
+          return if @close_requested
 
-            @closed = true
-          end
+          @close_requested = true
 
-          # last chunk to send which ends the stream
-          self << ""
+          @chunks << :eostream
+
+          flush_chunks
+        end
+
+        # drains the body passed on initialization first, then the buffered chunks.
+        def drain_body
+          return super unless @options.stream
+
+          chunk = super
+
+          return chunk if chunk
+
+          return if @chunks.empty?
+
+          chunk = @chunks.pop
+
+          return chunk unless chunk == :eostream
+
+          @closed = true
+
+          # last chunk, which ends the stream
+          "".b
+        end
+
+        private
+
+        # sends the buffered chunks right away, whenever the connection allows it.
+        def flush_chunks
+          connection = @connection
+
+          return if connection && connection.flush_chunks && @chunks.empty?
+
+          @signal&.wakeup
         end
       end
 
@@ -377,26 +315,13 @@ module HTTPX
         end
       end
 
-      # overrides the declaration of +@write_buffer+, which is now a thread-safe buffer
-      # responding to the same API.
       module ConnectionMethods
         attr_writer :signal
 
         def initialize(*)
           super
-
-          return unless @options.stream
-
-          @write_buffer = BidiBuffer.new(@options.buffer_size)
-        end
-
-        # rebuffers the +@write_buffer+ before calculating interests.
-        def interests
-          return super unless @options.stream
-
-          @write_buffer.rebuffer
-
-          super
+          @consuming = false
+          @consumer_thread = nil
         end
 
         def call
@@ -405,14 +330,43 @@ module HTTPX
           on_error(error)
         end
 
+        # writes buffered request chunks to the socket, without waiting for the selector loop to do it.
+        def flush_chunks
+          # can only be done from the thread driving the connection, when the connection is
+          # not being processed.
+          return false unless @state == :open && !@consuming && Thread.current.equal?(@consumer_thread)
+
+          log(level: 2) { "flushing buffered request chunks..." }
+
+          # moves buffered chunks into the write buffer
+          parser.consume
+
+          until @write_buffer.empty?
+            siz = @io.write(@write_buffer)
+
+            # socket buffer full or closed.
+            break unless siz&.positive?
+          end
+
+          @write_buffer.empty?
+        rescue IOError, SystemCallError
+          false
+        end
+
         private
 
-        def set_parser_callbacks(parser)
+        # keeps track of the thread driving the connection, and of whether it is being processed.
+        def consume
           return super unless @options.stream
 
-          super
-          parser.on(:flush_buffer) do
-            @signal.wakeup if @signal
+          consuming = @consuming
+          @consuming = true
+          @consumer_thread = Thread.current
+
+          begin
+            super
+          ensure
+            @consuming = consuming
           end
         end
       end

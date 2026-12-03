@@ -5,13 +5,34 @@ module HTTPX
     module GRPC
       # Encapsulates call information
       class Call
-        attr_writer :decoder
+        attr_writer :encoder, :decoder
 
-        def initialize(response)
+        def initialize(response, request = nil)
           @response = response
-          @decoder = ->(z) { z }
+          @request = request
+          @encoder = @decoder = ->(z) { z }
           @consumed = false
           @grpc_response = nil
+        end
+
+        # sends +message+ in a bidirectional call (see InstanceMethods#execute); it can be called
+        # from any thread or fiber.
+        def <<(message)
+          raise Error, "#{self.class} is not bidirectional" unless @request && @request.options.stream
+
+          data = @encoder.call(message).b
+
+          # messages are sent uncompressed (compressed flag is 0)
+          @request << data.prepend([0, data.bytesize].pack("CL>"))
+
+          self
+        end
+
+        # ends the request stream of a bidirectional call.
+        def close
+          raise Error, "#{self.class} is not bidirectional" unless @request && @request.options.stream
+
+          @request.close
         end
 
         def inspect

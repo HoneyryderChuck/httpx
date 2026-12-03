@@ -205,6 +205,61 @@ module Requests
         assert echo_responses.map(&:msg) == ["bidi pong", "bidi pong"]
         assert streaming_response.trailing_metadata["grpc-message"] == "OK"
       end
+
+      def test_plugin_grpc_bidi_stream_interleaved_protobuf
+        server_port = run_rpc(TestService)
+
+        grpc = grpc_plugin
+
+        test_service_stub = grpc.build_stub("localhost:#{server_port}", service: TestService)
+        call = test_service_stub.an_echo_bidi_rpc([EchoMsg.new(msg: "ping 0")], bidi: true)
+
+        # each message is only sent after the reply to the previous one has been received.
+        replies = []
+        call.each do |reply|
+          replies << reply.msg
+          if replies.size < 3
+            call << EchoMsg.new(msg: "ping #{replies.size}")
+          else
+            call.close
+          end
+        end
+
+        assert replies == ["pong 0", "pong 1", "pong 2"], "unexpected replies: #{replies}"
+        assert call.trailing_metadata["grpc-message"] == "OK"
+      end
+
+      def test_plugin_grpc_bidi_stream_messages_from_separate_thread_protobuf
+        server_port = run_rpc(TestService)
+
+        grpc = grpc_plugin
+
+        test_service_stub = grpc.build_stub("localhost:#{server_port}", service: TestService)
+        call = test_service_stub.an_echo_bidi_rpc([], bidi: true)
+
+        writer = Thread.start do
+          10.times { |i| call << EchoMsg.new(msg: "ping #{i}") }
+          call.close
+        end
+
+        replies = call.map(&:msg)
+        writer.join
+
+        assert replies == Array.new(10) { |i| "pong #{i}" }, "unexpected replies: #{replies}"
+        assert call.trailing_metadata["grpc-message"] == "OK"
+      end
+
+      def test_plugin_grpc_bidi_stream_requires_bidi_call
+        server_port = run_rpc(TestService)
+
+        grpc = grpc_plugin
+
+        test_service_stub = grpc.build_stub("localhost:#{server_port}", service: TestService)
+        call = test_service_stub.an_rpc(EchoMsg.new(msg: "ping"))
+
+        assert_raises(HTTPX::Error) { call << EchoMsg.new(msg: "ping") }
+        assert call.msg == "ping"
+      end
     end
   end
 end

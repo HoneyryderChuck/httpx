@@ -47,7 +47,9 @@ module HTTPX
       }.freeze
 
       class << self
-        def load_dependencies(*)
+        def load_dependencies(klass)
+          klass.plugin(:stream_bidi)
+
           require "stringio"
           require "httpx/plugins/grpc/grpc_encoding"
           require "httpx/plugins/grpc/message"
@@ -56,7 +58,6 @@ module HTTPX
 
         def configure(klass)
           klass.plugin(:persistent)
-          klass.plugin(:stream)
         end
 
         def extra_options(options)
@@ -233,14 +234,21 @@ module HTTPX
 
         # executes an RPC service identified by +rpc_method+. You're recommended to use the generated
         # RPC methods directly though, in case you're using #build_stub.
+        #
+        # when +bidi+ is <tt>true</tt>, the request stream is kept open after +input+ is sent, and
+        # more messages can be sent and interleaved via GRPC::Call#<<, until GRPC::Call#close is called.
         def execute(rpc_method, input,
                     deadline: DEADLINE,
                     metadata: nil,
+                    bidi: false,
                     **opts)
+          opts[:stream] = true if bidi
           grpc_request = build_grpc_request(rpc_method, input, deadline: deadline, metadata: metadata, **opts)
+          # streamed requests end once the input is sent, unless the call is bidirectional.
+          grpc_request.close if opts[:stream] && !bidi
           response = request(grpc_request, **opts)
           response.raise_for_status unless opts[:stream]
-          GRPC::Call.new(response)
+          GRPC::Call.new(response, grpc_request)
         end
 
         private
@@ -265,6 +273,7 @@ module HTTPX
 
           call = execute(rpc_name, messages, **exec_opts)
 
+          call.encoder = ->(message) { input_enc.__send__(marshal_method, message) }
           call.decoder = output_enc.method(unmarshal_method)
 
           call
