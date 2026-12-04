@@ -293,6 +293,7 @@ module HTTPX
 
         def initialize(*)
           super
+          @proxy_uri = nil
           return unless @options.proxy
 
           # redefining the connection origin as the proxy's URI,

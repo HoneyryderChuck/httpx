@@ -73,6 +73,12 @@ module HTTPX
       end).freeze
 
       class << self
+        def subplugins
+          {
+            proxy: SsrfFilterProxy,
+          }
+        end
+
         def extra_options(options)
           options.merge(allowed_schemes: %w[https http])
         end
@@ -142,16 +148,36 @@ module HTTPX
         end
 
         def addresses=(addrs)
-          addrs = addrs.reject do |ipaddr|
-            ipaddr = ipaddr.address
-            next false if @options.safe_private_ranges&.any? { |r| r.include?(ipaddr) }
+          unless skip_ssrf_filter?
+            addrs = addrs.reject do |ipaddr|
+              ipaddr = ipaddr.address
+              next false if @options.safe_private_ranges&.any? { |r| r.include?(ipaddr) }
 
-            SsrfFilter.unsafe_ip_address?(ipaddr) || @options.extra_unsafe_ranges&.any? { |r| r.include?(ipaddr) }
+              SsrfFilter.unsafe_ip_address?(ipaddr) || @options.extra_unsafe_ranges&.any? { |r| r.include?(ipaddr) }
+            end
+
+            raise ServerSideRequestForgeryError, "#{@origin.host} has no allowed IP addresses" if addrs.empty?
           end
-
-          raise ServerSideRequestForgeryError, "#{@origin.host} has no allowed IP addresses" if addrs.empty?
-
           super
+        end
+
+        private
+
+        def skip_ssrf_filter?
+          false
+        end
+      end
+
+      module SsrfFilterProxy
+        module ConnectionMethods
+          private
+
+          def skip_ssrf_filter?
+            return false unless @proxy_uri
+
+            log(level: 2) { "skipping SSRF filter for proxied connection..." }
+            true
+          end
         end
       end
     end
