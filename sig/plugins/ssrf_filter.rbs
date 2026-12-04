@@ -22,6 +22,14 @@ module HTTPX
       end
 
       module ConnectionMethods
+        private
+
+        def skip_ssrf_filter?: () -> boolish
+      end
+
+      module SsrfFilterProxy
+        module ConnectionMethods : SsrfFilter::ConnectionMethods
+        end
       end
     end
 

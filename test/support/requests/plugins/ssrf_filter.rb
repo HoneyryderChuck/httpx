@@ -61,6 +61,15 @@ module Requests
           end
         end
       end unless RUBY_ENGINE == "jruby"
+
+      %i[http socks4 socks4a socks5].each do |proxy_type|
+        define_method :"test_plugin_ssrf_filter_#{proxy_type}_proxy_ignores_options" do
+          session = HTTPX.plugin(:proxy).with_proxy(uri: __send__(:"#{proxy_type}_proxy"))
+                         .plugin(:ssrf_filter, extra_unsafe_ranges: Resolv.getaddresses("nghttp2.org"))
+          response = session.get("#{scheme}nghttp2.org")
+          verify_status(response, 200)
+        end
+      end
     end
   end
 end
