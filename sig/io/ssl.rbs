@@ -35,6 +35,6 @@ module HTTPX
 
     def init_session_new_cb: () -> void
 
-    def build_ssl_socket: (?(TCPSocket | OpenSSL::SSL::SSLSocket) io) -> OpenSSL::SSL::SSLSocket
+    def build_ssl_socket: (?(TCPSocket | OpenSSL::SSL::SSLSocket | Plugins::H2Proxy::StreamIO) io) -> OpenSSL::SSL::SSLSocket
   end
 end

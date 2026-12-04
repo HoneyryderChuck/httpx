@@ -132,34 +132,6 @@ module Requests
         assert connect_req.response.version == "1.1"
       end
 
-      # def test_plugin_tunnel_connect_http2_proxy_http2_cleartext
-      #   return if tls?
-
-      #   session = HTTPX.plugin(SessionWithPool)
-      #                  .plugin(:proxy)
-      #                  .plugin(ProxyResponseDetector)
-      #                  .with_proxy(uri: http2_proxy, protocol: "h2")
-      #                  .with(fallback_protocol: "h2")
-
-      #   session = session.with(enable_proxy_tunnel: true)
-
-      #   uri = URI(build_uri("/get"))
-      #   response = session.get(uri)
-      #   verify_status(response, 200)
-      #   verify_body_length(response)
-      #   assert response.proxied?
-      #   assert response.version == "2.0"
-
-      #   connection = session.connections.first
-      #   assert connection.no_more_requests?
-      #   connect_requests = connection.connect_requests
-      #   assert connect_requests.size == 1
-      #   connect_req = connect_requests.first
-      #   assert connect_req.verb == "CONNECT"
-      #   assert connect_req.response
-      #   assert connect_req.response.version == "2.0"
-      # end
-
       def test_plugin_tunnel_connect_http1_proxy
         session = HTTPX.plugin(SessionWithPool)
                        .plugin(:proxy)
@@ -233,6 +205,158 @@ module Requests
         connect_req = connect_requests.first
         assert connect_req.verb == "CONNECT"
         assert connect_req.headers["foo"] == "bar"
+      end
+
+      def test_plugin_h2_connect_proxy
+        HTTPX.plugin(:h2_proxy)
+
+        session = HTTPX.plugin(SessionWithPool)
+                       .plugin(:h2_proxy)
+                       .plugin(ProxyResponseDetector)
+                       .with_proxy(uri: http2_proxy)
+        uri = build_uri("/get")
+        response = session.get(uri)
+        verify_status(response, 200)
+        verify_body_length(response)
+        assert response.proxied?
+        assert session.connection_count == 1, "expected a single (proxy) connection"
+      end
+
+      def test_plugin_h2_connect_proxy_proxy_headers
+        connect_headers = []
+        connect_recorder = Module.new
+        connect_recorder.const_set(:HTTP2Methods, Module.new do
+          define_method(:open_tunnel) do |headers|
+            connect_headers << headers
+            super(headers)
+          end
+        end)
+
+        session = HTTPX.plugin(SessionWithPool)
+                       .plugin(:h2_proxy)
+                       .plugin(connect_recorder)
+                       .plugin(ProxyResponseDetector)
+                       .with_proxy(uri: http2_proxy)
+                       .with(proxy_headers: { "x-proxy-foo" => "bar" })
+        uri = build_uri("/get")
+        response = session.get(uri)
+        verify_status(response, 200)
+        verify_body_length(response)
+        assert response.proxied?
+
+        assert connect_headers.size == 1
+        assert connect_headers.first[":method"] == "CONNECT"
+        assert connect_headers.first["x-proxy-foo"] == "bar"
+        assert connect_headers.first.key?("proxy-authorization")
+        # proxy headers are only sent to the proxy.
+        assert !json_body(response)["headers"].key?("X-Proxy-Foo")
+      end
+
+      def test_plugin_h2_connect_proxy_connect_failed
+        tunnel_streams = []
+        stream_recorder = Module.new
+        stream_recorder.const_set(:HTTP2Methods, Module.new do
+          define_method(:open_tunnel) do |headers|
+            super(headers).tap { |stream| tunnel_streams << stream }
+          end
+        end)
+
+        proxy_uri = URI(http2_proxy.first)
+        proxy_uri.password = "wrong"
+
+        session = HTTPX.plugin(SessionWithPool)
+                       .plugin(:h2_proxy)
+                       .plugin(stream_recorder)
+                       .with_proxy(uri: proxy_uri.to_s)
+        response = session.get(build_uri("/get"))
+        verify_error_response(response, HTTPX::ProxyError)
+        verify_error_response(response, /failed with status 407/)
+
+        assert tunnel_streams.size == 1
+        assert tunnel_streams.first.closed?, "expected the CONNECT stream to be closed"
+      ensure
+        session&.close
+      end
+
+      def test_plugin_h2_connect_proxy_tunnel_disabled
+        return if tls?
+
+        session = HTTPX.plugin(SessionWithPool)
+                       .plugin(:h2_proxy, fallback_protocol: "h2", enable_proxy_tunnel: false)
+                       .plugin(ProxyResponseDetector)
+                       .with_proxy(uri: http2_proxy)
+        uri = build_uri("/get")
+        response = session.get(uri)
+        verify_status(response, 200)
+        verify_body_length(response)
+        assert response.proxied?
+        assert response.version == "2.0", "expected the request to be forwarded, not tunneled"
+      end
+
+      def test_plugin_h2_connect_proxy_keep_alive_timeout
+        HTTPX.plugin(:h2_proxy)
+
+        proxy_pings = 0
+        ping_counter = Module.new
+        ping_counter.const_set(:ConnectionMethods, Module.new do
+          define_method(:ping) do |request|
+            proxy_pings += 1 if @options.proxy
+            super(request)
+          end
+          private :ping
+        end)
+
+        session = HTTPX.plugin(SessionWithPool)
+                       .plugin(:persistent)
+                       .plugin(:h2_proxy)
+                       .plugin(ping_counter)
+                       .plugin(ProxyResponseDetector)
+                       .with_proxy(uri: http2_proxy)
+                       .with(timeout: { keep_alive_timeout: 1 })
+        uri = build_uri("/get")
+
+        response = session.get(uri)
+        verify_status(response, 200)
+        verify_body_length(response)
+
+        sleep(1.5)
+
+        # the proxy connection is pinged before the tunnel is used again.
+        response = session.get(uri)
+        verify_status(response, 200)
+        verify_body_length(response)
+        assert response.proxied?
+
+        assert proxy_pings == 1, "expected the proxy connection to be pinged once, got #{proxy_pings}"
+        assert session.connection_count == 1, "expected a single (proxy) connection, got #{session.connection_count}"
+      ensure
+        session&.close
+      end
+
+      def test_plugin_h2_proxy_multiplexes_origins
+        return unless tls?
+
+        session = HTTPX.plugin(SessionWithPool)
+                       .plugin(:h2_proxy)
+                       .plugin(ProxyResponseDetector)
+                       .with_proxy(uri: http2_proxy)
+
+        uris = [
+          build_uri("/get"),                          # https, tunneled
+          build_uri("/get", "https://another"),       # https, another tunnel
+          build_uri("/get", "http://#{httpbin}"),     # http, plaintext tunnel
+          build_uri("/get?again=1"),                  # https, reuses the first tunnel
+        ]
+        responses = session.get(*uris)
+        responses.each do |response|
+          verify_status(response, 200)
+          verify_body_length(response)
+          assert response.proxied?
+        end
+        assert json_body(responses[1])["headers"]["Host"] == "another"
+
+        assert session.connection_count == 1, "expected a single (proxy) connection, got #{session.connection_count}"
+        assert session.connections.size == 1
       end
 
       def test_plugin_proxy_http_persistent_connect_proxy_reconnect

@@ -1,0 +1,18 @@
+module HTTPX
+  module Plugins
+    module H2Proxy
+      module TunnelIO : TCP
+        @stream_io: StreamIO?
+        @tunnel: Tunnel
+
+        def initialize: (URI::Generic origin, Options options, Tunnel tunnel) -> void
+
+        def stream_io=: (StreamIO io) -> void
+
+        def pending: () -> Integer
+
+        def to_io: () -> bot
+      end
+    end
+  end
+end
