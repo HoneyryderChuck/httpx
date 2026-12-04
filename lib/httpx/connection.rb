@@ -134,13 +134,7 @@ module HTTPX
     def match?(uri, options)
       return false if @state == :closing || (!used? && @state == :closed)
 
-      @origins.include?(uri.origin) &&
-        # if there is more than one origin to match, it means that this connection
-        # was the result of coalescing. To prevent blind trust in the case where the
-        # origin came from an ORIGIN frame, we're going to verify the hostname with the
-        # SSL certificate
-        (@origins.size == 1 || @origin == uri.origin || (@io.is_a?(SSL) && @io.verify_hostname(uri.host))) &&
-        @options.connection_options_match?(options)
+      match_origin?(uri) && @options.connection_options_match?(options)
     end
 
     def mergeable?(connection)
@@ -422,8 +416,7 @@ module HTTPX
       request.connection = self
 
       if @parser && !@write_buffer.full?
-        if @response_received_at && @keep_alive_timeout &&
-           Utils.elapsed_time(@response_received_at) > @keep_alive_timeout
+        if keep_alive_expired?
           # when pushing a request into an existing connection, we have to check whether there
           # is the possibility that the connection might have extended the keep alive timeout.
           # for such cases, we want to ping for availability before deciding to shovel requests.
@@ -598,6 +591,22 @@ module HTTPX
     # simplecov:enable
 
     private
+
+    # whether the time since the last response exceeds the keep-alive timeout.
+    def keep_alive_expired?
+      return false unless (response_received_at = @response_received_at) && (keep_alive_timeout = @keep_alive_timeout)
+
+      Utils.elapsed_time(response_received_at) > keep_alive_timeout
+    end
+
+    def match_origin?(uri)
+      @origins.include?(uri.origin) &&
+        # if there is more than one origin to match, it means that this connection
+        # was the result of coalescing. To prevent blind trust in the case where the
+        # origin came from an ORIGIN frame, we're going to verify the hostname with the
+        # SSL certificate
+        (@origins.size == 1 || @origin == uri.origin || (@io.is_a?(SSL) && @io.verify_hostname(uri.host)))
+    end
 
     # the time left until the attempt to connect to the current address should be abandoned.
     def connect_attempt_time_left
@@ -1193,6 +1202,9 @@ module HTTPX
         end
       end
     end
+
+    # plugins may call these on other connections (ex: connections tunneled by another connection).
+    protected :no_requests_to_handle?, :handle_error
 
     def set_request_timeouts(request)
       set_request_write_timeout(request)

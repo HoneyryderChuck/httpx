@@ -19,6 +19,9 @@ module HTTPX
     def bytesize: () -> (Integer | Float)
     def clear: () -> void
     def replace: (string) -> void
+    def byteslice: (Integer start, ?Integer length) -> String?
+                 | (Range[Integer?] range) -> String?
+    def bytes: () -> String
 
     private
 

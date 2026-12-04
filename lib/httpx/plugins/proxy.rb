@@ -350,7 +350,7 @@ module HTTPX
         end
 
         def connect
-          return super unless @options.proxy
+          return super unless @options.proxy && proxy_connect?
 
           case @state
           when :idle
@@ -358,6 +358,11 @@ module HTTPX
           when :connected
             super
           end
+        end
+
+        # whether the proxy is negotiated when the connection connects (CONNECT tunnel, SOCKS handshake...).
+        def proxy_connect?
+          true
         end
 
         def handle_transition(nextstate)

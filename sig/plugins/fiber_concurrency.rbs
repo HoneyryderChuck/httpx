@@ -20,9 +20,10 @@ module HTTPX
 
         def send: (request request) -> void
 
-        private
-
+        # protected
         def backlog?: () -> boolish
+
+        private
 
         def clear_pending_requests: () -> void
       end
