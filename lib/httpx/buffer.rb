@@ -26,6 +26,10 @@ module HTTPX
 
     def_delegator :@buffer, :replace
 
+    def_delegator :@buffer, :byteslice
+
+    def_delegator :@buffer, :b, :bytes
+
     attr_reader :limit
 
     if RUBY_VERSION >= "3.4.0"

@@ -147,6 +147,8 @@ module HTTPX
         def backlog?
           @pending.any? || @parser&.backlog? || @parser&.waiting_for_ping?
         end
+
+        protected :no_requests_to_handle?, :backlog?
       end
 
       module HTTP1Methods

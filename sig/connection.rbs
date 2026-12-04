@@ -28,7 +28,7 @@ module HTTPX
     attr_reader options: Options
     attr_reader ssl_session: OpenSSL::SSL::Session?
     attr_reader sibling: instance?
-    attr_writer current_selector: Selector?
+    attr_accessor current_selector: Selector?
     attr_accessor current_session: Session?
     attr_accessor family: Integer?
 
@@ -136,7 +136,17 @@ module HTTPX
 
     def on_connect_error: (Exception error) -> void
 
+    # protected
+    def no_requests_to_handle?: () -> boolish
+
+    # protected
+    def handle_error: (StandardError error, ?Request? request) -> void
+
     private
+
+    def match_origin?: (http_uri uri) -> bool
+
+    def keep_alive_expired?: () -> bool
 
     def initialize: (http_uri uri, Options options) -> void
 
@@ -183,8 +193,6 @@ module HTTPX
     def clear_pending_requests: () -> void
 
     def no_more_requests?: () -> boolish
-
-    def handle_error: (StandardError error, ?Request? request) -> void
 
     def force_purge: () -> void
 

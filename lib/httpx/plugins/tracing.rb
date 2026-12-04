@@ -204,6 +204,8 @@ module HTTPX::Plugins
         super
       end
 
+      protected :handle_error
+
       def connect
         @init_time ||= ::Time.now.utc
 
