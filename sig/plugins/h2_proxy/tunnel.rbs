@@ -1,0 +1,53 @@
+module HTTPX
+  module Plugins
+    module H2Proxy
+      class Tunnel
+        include Loggable
+
+        attr_reader origin: URI::Generic
+
+        attr_reader connection: Connection
+
+        attr_reader state: Symbol
+
+        @parent: Connection & ConnectionMethods
+        @options: Options
+        @io: tunnel_io
+        @stream: ::HTTP2::Stream?
+        @stream_io: StreamIO?
+
+        def initialize: (Connection & ConnectionMethods parent, URI::Generic origin, Options options) -> void
+
+        def open: (Connection::HTTP2 & HTTP2Methods parser) -> void
+
+        def send: (Request request) -> void
+
+        def call: () -> void
+
+        def interests: () -> (:r | nil)
+
+        def no_more_requests?: () -> boolish
+
+        def pending_count: () -> Integer
+
+        def closed?: () -> bool
+
+        def close: () -> void
+
+        def on_parent_error: () { (Connection) -> void } -> void
+
+        def io_closed: () -> void
+
+        private
+
+        def attach: () -> void
+
+        def on_headers: (Array[[String, String]] headers) -> void
+
+        def on_close: (Symbol? error) -> void
+
+        def fail_requests: (StandardError error) -> void
+      end
+    end
+  end
+end
