@@ -1,0 +1,69 @@
+module HTTPX
+  module Plugins
+    module H2Proxy
+      SSL_WRAPS_IO_LIKE: bool
+
+      def self.load_dependencies: (singleton(Session) klass) -> void
+
+      def self.subplugins: () -> Hash[Symbol, Module]
+
+      def self.extra_options: (Options options) -> Options
+
+      def self.tunnel_connection_class: (singleton(Connection) connection_class, Module pl) -> singleton(Connection)
+
+      module OptionsMethods
+        def tunnel_connection_class: () -> singleton(Connection) # & TunnelConnectionMethods
+
+        private
+
+        def option_tunnel_connection_class: (singleton(Connection) val) -> singleton(Connection)
+      end
+
+      type tunnel_io = TunnelTCP | TunnelSSL
+
+      module TunnelConnectionMethods
+        def tunnel_io=: (tunnel_io io) -> void
+
+        def disconnect: () -> bool
+      end
+
+      module HTTP2Methods
+        def can_open_tunnel?: () -> bool
+
+        def open_tunnel: (Hash[String, String] headers) -> ::HTTP2::Stream
+      end
+
+      module ConnectionMethods
+        @tunnels: Hash[String, Tunnel]
+
+        def h2_proxy?: () -> boolish
+
+        def tunnel_writable?: () -> bool
+
+        def tunnel_activity: () -> void
+
+        private
+
+        def tunnel_for: (http_uri uri) -> Tunnel
+
+        def drive_tunnels: () -> bool
+      end
+    end
+
+    type h2Proxy = Session & Proxy::InstanceMethods
+
+    module FiberConcurrencyH2Proxy
+      module ConnectionMethods : H2Proxy::ConnectionMethods
+        def current_context?: () -> bool
+
+        def pending_count: () -> Integer
+
+        # protected
+        def no_requests_to_handle?: () -> bool
+
+        # protected
+        def backlog?: () -> bool
+      end
+    end
+  end
+end

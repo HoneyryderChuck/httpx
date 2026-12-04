@@ -1,0 +1,32 @@
+module HTTPX
+  module Plugins
+    module H2Proxy
+      class StreamIO
+        MAX_BUFFERED: Integer
+
+        attr_reader stream: ::HTTP2::Stream
+
+        @rbuf: Buffer
+        @parent: Connection & ConnectionMethods
+        @eof: bool
+        @closed: bool
+
+        def initialize: (::HTTP2::Stream stream, Integer buffer_size, Connection & ConnectionMethods parent) -> void
+
+        def read_nonblock: (Integer maxlen, ?(String | Buffer)? buffer, ?exception: bool) -> (String | :wait_readable | nil)
+
+        def write_nonblock: (String | Buffer data, ?exception: bool) -> (Integer | :wait_writable)
+
+        def pending: () -> Integer
+
+        def close: () -> void
+
+        def closed?: () -> bool
+
+        def wait_readable: (?Numeric?) -> bot
+
+        def wait_writable: (?Numeric?) -> bot
+      end
+    end
+  end
+end
