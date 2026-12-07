@@ -59,7 +59,7 @@ module HTTPX
 
             log { "cookies: set-cookie is over #{Cookie::MAX_LENGTH}" } if set_cookie.bytesize > Cookie::MAX_LENGTH
 
-            @options.cookies.parse(set_cookie)
+            @options.cookies.parse(set_cookie, response.uri)
           end
         end
       end

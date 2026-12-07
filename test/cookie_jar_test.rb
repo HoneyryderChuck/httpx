@@ -76,6 +76,44 @@ class CookieJarTest < Minitest::Test
     assert cookie.value == "b", "unexpected value, should have been \"b\", instead it's \"#{cookie.value}\""
   end
 
+  def test_plugin_cookies_jar_parse_with_uri
+    HTTPX.plugin(:cookies) # force loading the modules
+
+    origin = URI("http://www.example.com/")
+
+    # without domain
+    jar = HTTPX::Plugins::Cookies::Jar.new
+    jar.parse(%(a=b; Path=/), origin)
+    assert jar[URI("http://www.example.com/")].map(&:to_s) == %w[a=b]
+    assert jar[URI("http://sub.www.example.com/")].empty?
+    assert jar[URI("http://example.com/")].empty?
+    assert jar[URI("http://other.com/")].empty?
+
+    # with a parent domain
+    jar = HTTPX::Plugins::Cookies::Jar.new
+    jar.parse(%(a=b; Path=/; Domain=example.com), origin)
+    assert jar[URI("http://www.example.com/")].map(&:to_s) == %w[a=b]
+    assert jar[URI("http://sub.example.com/")].map(&:to_s) == %w[a=b]
+    assert jar[URI("http://example.com/")].map(&:to_s) == %w[a=b]
+    assert jar[URI("http://other.com/")].empty?
+
+    # leading dot is ignored
+    jar = HTTPX::Plugins::Cookies::Jar.new
+    jar.parse(%(a=b; Path=/; Domain=.example.com), origin)
+    assert jar[URI("http://sub.example.com/")].map(&:to_s) == %w[a=b]
+
+    # domains the host doesn't domain-match
+    jar = HTTPX::Plugins::Cookies::Jar.new
+    jar.parse(%(a=b; Path=/; Domain=other.com, c=d; Path=/; Domain=sub.www.example.com, e=f; Path=/; Domain=com), origin)
+    assert jar.each.to_a.empty?
+
+    # IP addresses only match themselves
+    jar = HTTPX::Plugins::Cookies::Jar.new
+    jar.parse(%(a=b; Path=/; Domain=0.0.1, c=d; Path=/; Domain=127.0.0.1, e=f; Path=/), URI("http://127.0.0.1/"))
+    assert jar[URI("http://127.0.0.1/")].map(&:to_s) == %w[c=d e=f]
+    assert jar[URI("http://localhost/")].empty?
+  end
+
   def test_plugin_cookies_jar_merge
     HTTPX.plugin(:cookies) # force loading the modules
 
