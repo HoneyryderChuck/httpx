@@ -67,6 +67,7 @@ module HTTPX
             if response &&
                response.is_a?(Response) &&
                response.status == 407 &&
+               request.proxy_forwarded? &&
                !request.headers.key?("proxy-authorization") &&
                response.headers.key?("proxy-authenticate") && options.proxy.can_authenticate?(response.headers["proxy-authenticate"])
               request.transition(:idle)
@@ -80,6 +81,20 @@ module HTTPX
             end
 
             response
+          end
+        end
+
+        module RequestMethods
+          attr_writer :proxy_forwarded
+
+          def initialize(*)
+            super
+            @proxy_forwarded = false
+          end
+
+          # whether the request was forwarded to the proxy.
+          def proxy_forwarded?
+            @proxy_forwarded
           end
         end
 
@@ -270,6 +285,8 @@ module HTTPX
 
           def set_protocol_headers(request)
             extra_headers = super
+
+            request.proxy_forwarded = true
 
             proxy_params = @options.proxy
             if proxy_params.scheme == "basic"

@@ -18,6 +18,14 @@ module HTTPX
           def with_proxy_ntlm_auth: (Hash[Symbol, untyped] opts) -> instance
         end
 
+        module RequestMethods
+          @proxy_forwarded: bool
+
+          attr_writer proxy_forwarded: bool
+
+          def proxy_forwarded?: () -> bool
+        end
+
         module ConnectionMethods
           @tunnel_parser: Connection::HTTP1 | Connection::HTTP2
 

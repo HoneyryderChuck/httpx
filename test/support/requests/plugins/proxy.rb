@@ -407,6 +407,33 @@ module Requests
         assert response.proxied?
       end
 
+      def test_plugin_http_proxy_digest_auth_origin_challenge
+        start_test_servlet(ProxyAuthChallengeServer, tls: true) do |origin_server|
+          start_test_servlet(ConnectProxyServer, digest_auth: { username: "user", password: "pass" }) do |auth_proxy|
+            session = HTTPX.plugin(SessionWithPool)
+                           .plugin(:proxy)
+                           .plugin(ProxyResponseDetector)
+                           .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+                           .with_proxy_digest_auth(
+                             uri: auth_proxy.origin,
+                             username: "user",
+                             password: "pass"
+                           )
+            uri = build_uri("/", origin_server.origin)
+            response = session.get(uri)
+            verify_status(response, 407)
+            assert response.proxied?
+            assert origin_server.proxy_authorizations == [nil],
+                   "expected a single request without proxy credentials, got #{origin_server.proxy_authorizations}"
+            connect_requests = session.connections.first.connect_requests
+            assert connect_requests.size == 2
+            assert connect_requests.last.headers["proxy-authorization"].start_with?("Digest ")
+          ensure
+            session&.close
+          end
+        end
+      end
+
       def test_plugin_http_proxy_connection_coalescing
         return unless tls?
 
