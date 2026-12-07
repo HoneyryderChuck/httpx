@@ -8,7 +8,7 @@ module HTTPX
       @cookies: Array[Cookie]
       @mtx: Thread::Mutex
 
-      def parse: (String set_cookie) -> void
+      def parse: (String set_cookie, ?http_uri? uri) -> void
 
       def get: (String | cookie_attributes name_or_options) -> Cookie?
 
@@ -28,6 +28,8 @@ module HTTPX
       def merge: (_Each[cookie] cookies) -> self
 
       private
+
+      def valid_cookie_domain?: (DomainName host, String domain) -> bool
 
       def initialize: (?_Each[cookie] cookies) -> untyped
 

@@ -42,8 +42,28 @@ module HTTPX
       end
 
       # parses the `Set-Cookie` header value as +set_cookie+ and does the corresponding updates.
-      def parse(set_cookie)
+      #
+      # When +uri+ (the URI of the response which sent the header) is passed, cookies are scoped
+      # to it (RFC 6265 5.3):
+      #
+      # * a cookie without a "Domain" attribute is only sent to the +uri+ host;
+      # * a cookie with a "Domain" attribute is ignored, unless the +uri+ host domain-matches it.
+      def parse(set_cookie, uri = nil)
+        host = DomainName.new(uri.hostname) if uri
+
         SetCookieParser.call(set_cookie) do |name, value, attrs|
+          if host
+            if (domain = attrs["domain"])
+              domain = String(domain).delete_prefix(".")
+
+              next unless valid_cookie_domain?(host, domain)
+
+              attrs["domain"] = ".#{domain}"
+            else
+              attrs["domain"] = host.hostname
+            end
+          end
+
           set(Cookie.new(name, value, attrs))
         end
       end
@@ -159,6 +179,16 @@ module HTTPX
       end
 
       private
+
+      # whether +host+ can set a cookie for +domain+.
+      def valid_cookie_domain?(host, domain)
+        return false if domain.empty?
+
+        host.cookie_domain?(domain)
+      rescue ArgumentError
+        # invalid domain, i.e. "..example.com"
+        false
+      end
 
       def synchronize(&block)
         return yield if @mtx.owned?

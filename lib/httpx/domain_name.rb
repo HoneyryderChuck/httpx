@@ -121,7 +121,7 @@ module HTTPX
 
       # RFC 6265 #5.1.3
       # Do not perform subdomain matching against IP addresses.
-      @hostname == domain.hostname if @ipaddr
+      return @hostname == domain.hostname if @ipaddr
 
       # RFC 6265 #4.1.1
       # Domain-value must be a subdomain.
