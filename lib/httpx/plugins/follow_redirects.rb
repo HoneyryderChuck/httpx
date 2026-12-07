@@ -13,8 +13,8 @@ module HTTPX
     #
     # It doesn't follow insecure redirects (https -> http) by default (see *follow_insecure_redirects*).
     #
-    # It doesn't propagate authorization related headers to requests redirecting to different origins
-    # (see *allow_auth_to_other_origins*) to override.
+    # It doesn't propagate credential headers ("Authorization" and "Cookie") to redirects to a different origin
+    # than the one of the first request (see *allow_auth_to_other_origins*) to override.
     #
     # It allows customization of when to redirect via the *redirect_on* callback option).
     #
@@ -32,8 +32,8 @@ module HTTPX
       # :max_redirects :: max number of times a request will be redirected (defaults to <tt>3</tt>).
       # :follow_insecure_redirects :: whether redirects to an "http://" URI, when coming from an "https//", are allowed
       #                               (defaults to <tt>false</tt>).
-      # :allow_auth_to_other_origins :: whether auth-related headers, such as "Authorization", are propagated on redirection
-      #                                 (defaults to <tt>false</tt>).
+      # :allow_auth_to_other_origins :: whether credential headers ("Authorization" and "Cookie") are propagated on redirection
+      #                                 to other origins (defaults to <tt>false</tt>).
       # :redirect_on :: optional callback which receives the redirect location and can halt the redirect chain if it returns <tt>false</tt>.
       module OptionsMethods
         private
@@ -103,7 +103,8 @@ module HTTPX
             request_body.rewind
             # The requested resource MUST be accessed through the proxy given by
             # the Location field. The Location field gives the URI of the proxy.
-            redirect_options = options.merge(headers: redirect_request.headers,
+            redirect_headers = redirect_request_headers(redirect_request, redirect_request.uri, options)
+            redirect_options = options.merge(headers: redirect_headers,
                                              proxy: { uri: redirect_uri },
                                              max_redirects: max_redirects - 1)
 
@@ -111,22 +112,19 @@ module HTTPX
             redirect_uri = redirect_request.uri
             options = redirect_options
           else
-            redirect_headers = redirect_request_headers(redirect_request.uri, redirect_uri, request.headers, options)
+            redirect_headers = redirect_request_headers(request, redirect_uri, options)
             redirect_opts = Hash[options]
             redirect_params[:max_redirects] = max_redirects - 1
 
-            unless request_body.empty?
-              if response.status == 307
-                # The method and the body of the original request are reused to perform the redirected request.
-                redirect_method = redirect_request.verb
-                request_body.rewind
-                redirect_params[:body] = request_body
-              else
-                # redirects are **ALWAYS** GET, so remove body-related headers
-                REQUEST_BODY_HEADERS.each do |h|
-                  redirect_headers.delete(h)
-                end
-                redirect_params[:body] = nil
+            if response.status == 307 && !request_body.empty?
+              # The method and the body of the original request are reused to perform the redirected request.
+              redirect_method = redirect_request.verb
+              request_body.rewind
+              redirect_params[:body] = request_body
+            else
+              # redirects are **ALWAYS** GET, so remove body-related headers (which may come from the root request).
+              REQUEST_BODY_HEADERS.each do |h|
+                redirect_headers.delete(h)
               end
             end
 
@@ -181,19 +179,14 @@ module HTTPX
           nil
         end
 
-        # :nodoc:
-        def redirect_request_headers(original_uri, redirect_uri, headers, options)
-          headers = headers.dup
+        # returns the headers to be used in the next hop of the redirect chain +request+ is part of.
+        # They're based on the headers of the first request of the chain.
+        #
+        # (credential headers are dropped in RequestMethods#redirect_request=, if the next hop leaves the origin)
+        def redirect_request_headers(request, _redirect_uri, _options)
+          root_request = request.root_request || request
 
-          return headers if options.allow_auth_to_other_origins
-
-          return headers unless headers.key?("authorization")
-
-          return headers if original_uri.origin == redirect_uri.origin
-
-          headers.delete("authorization")
-
-          headers
+          root_request.headers.dup
         end
 
         # :nodoc:
@@ -211,6 +204,7 @@ module HTTPX
         def initialize(*)
           super
           @redirect_request = nil
+          @left_origin = false
         end
 
         def initialize_dup(orig)
@@ -229,12 +223,27 @@ module HTTPX
           @redirect_request || self
         end
 
-        # sets the follow-up redirect request
+        # whether this request is part of a redirect chain which has left the origin of its first request.
+        def left_origin?
+          @left_origin
+        end
+
+        # sets the follow-up redirect request.
+        #
+        # if it leaves the origin of the redirect chain, credential headers ("authorization" and "cookie") are
+        # removed from it, unless the <tt>:allow_auth_to_other_origins</tt> option is set.
         def redirect_request=(req)
+          previous_request = redirect_request
           @redirect_request = req
           req.root_request = @root_request || self
+          req.left_origin = previous_request.left_origin? || origin != req.origin
           req.on_response_arrived = @on_response_arrived
           @response = nil
+
+          return unless req.left_origin? && !req.options.allow_auth_to_other_origins
+
+          req.headers.delete("authorization")
+          req.headers.delete("cookie")
         end
 
         def response
@@ -258,6 +267,10 @@ module HTTPX
         def max_redirects
           @options.max_redirects || MAX_REDIRECTS
         end
+
+        protected
+
+        attr_writer :left_origin
       end
 
       module ConnectionMethods

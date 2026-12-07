@@ -13,14 +13,38 @@ module HTTPX
 
       def self.extra_options: (Options) -> (Options & _CookieOptions)
 
+      def self.subplugins: () -> Hash[Symbol, Module]
+
       module InstanceMethods
         def cookies: () -> Jar
 
         def make_jar: (*untyped) -> Jar
+
+        private
+
+        def set_request_cookies: (Request request) -> void
+      end
+
+      module FollowRedirectsCookies
+        module InstanceMethods
+          private
+
+          def set_request_cookies: (Request & RequestMethods request) -> void
+
+          def redirect_request_headers: (FollowRedirects::redirect_request request, http_uri redirect_uri, Options options) -> Headers
+        end
+
+        module RequestMethods
+          attr_accessor jar_cookie_header: String?
+
+          def initialize: (*untyped) -> void
+
+          def redirect_request=: (FollowRedirects::redirect_request & RequestMethods req) -> void
+        end
       end
 
       module HeadersMethods
-        def set_cookie: (Array[Cookie]) -> void
+        def set_cookie: (Array[Cookie]) -> String?
       end
     end
 

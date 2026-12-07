@@ -61,6 +61,43 @@ module Requests
         end
       end
 
+      def test_plugin_follow_redirects_credentials_only_to_same_origin
+        return if tls?
+
+        start_test_servlet(CookieRedirectorServer) do |server|
+          a = server.origin.to_s
+          b = server.localhost_origin
+          headers = { "cookie" => "secret=1", "authorization" => "Bearer token" }
+          session = HTTPX.plugin(:follow_redirects)
+          redirect = CookieRedirectorServer.method(:redirect_uri)
+
+          # same origin
+          echo = json_body(session.get(redirect[a, "#{a}/echo"], headers: headers))
+          assert echo["cookie"] == "secret=1"
+          assert echo["authorization"] == "Bearer token"
+
+          # other origin
+          echo = json_body(session.get(redirect[a, "#{b}/echo"], headers: headers))
+          assert echo["cookie"].nil?, "cookie header should not be sent to other origins"
+          assert echo["authorization"].nil?, "authorization header should not be sent to other origins"
+
+          # other origin, then another hop in that origin
+          echo = json_body(session.get(redirect[a, redirect[b, "#{b}/echo"]], headers: headers))
+          assert echo["cookie"].nil?, "cookie header should not be sent to other origins"
+          assert echo["authorization"].nil?, "authorization header should not be sent to other origins"
+
+          # other origin, then back to the original origin
+          echo = json_body(session.get(redirect[a, redirect[b, "#{a}/echo"]], headers: headers))
+          assert echo["cookie"].nil?, "cookie header should not be sent after leaving the origin"
+          assert echo["authorization"].nil?, "authorization header should not be sent after leaving the origin"
+
+          # opt-in
+          echo = json_body(session.with(allow_auth_to_other_origins: true).get(redirect[a, "#{b}/echo"], headers: headers))
+          assert echo["cookie"] == "secret=1"
+          assert echo["authorization"] == "Bearer token"
+        end
+      end
+
       def test_plugin_follow_redirects_no_location_no_follow
         session = HTTPX.plugin(:follow_redirects)
 

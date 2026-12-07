@@ -103,6 +103,56 @@ module Requests
         verify_cookies(body["cookies"], session_cookies)
       end
 
+      def test_plugin_cookies_follow_redirects_cookie_scope
+        return if tls?
+
+        start_test_servlet(CookieRedirectorServer) do |server|
+          a = server.origin.to_s
+          b = server.localhost_origin
+          redirect = CookieRedirectorServer.method(:redirect_uri)
+          cookie_at = ->(response) { json_body(response)["cookie"] }
+
+          # caller cookies: same origin only
+          session = HTTPX.plugin(:follow_redirects).plugin(:cookies).with(cookies: { "secret" => "1" })
+          assert cookie_at[session.get(redirect[a, "#{a}/echo"])] == "secret=1"
+          assert cookie_at[session.get(redirect[a, "#{b}/echo"])].nil?, "caller cookies should not be sent to other origins"
+          assert cookie_at[session.get(redirect[a, redirect[b, "#{a}/echo"]])].nil?,
+                 "caller cookies should not be sent after leaving the origin"
+
+          # caller cookies via the "cookie" header option
+          session = HTTPX.plugin(:follow_redirects).plugin(:cookies).with(headers: { "cookie" => "secret=1" })
+          assert cookie_at[session.get(redirect[a, "#{a}/echo"])] == "secret=1"
+          assert cookie_at[session.get(redirect[a, "#{b}/echo"])].nil?, "caller cookies should not be sent to other origins"
+
+          # per-request "cookie" header: same origin only, and doesn't end up in the session jar
+          session = HTTPX.plugin(:follow_redirects).plugin(:cookies)
+          assert cookie_at[session.get(redirect[a, "#{a}/echo"], headers: { "cookie" => "secret=1" })] == "secret=1"
+          assert cookie_at[session.get(redirect[a, "#{b}/echo"], headers: { "cookie" => "secret=1" })].nil?
+          assert session.cookies.get("secret").nil?, "per-request cookies should not be stored in the session jar"
+
+          # domain-scoped jar cookies are only sent to their domain
+          session = HTTPX.plugin(:follow_redirects).plugin(:cookies)
+          session.cookies.set(name: "secret", value: "1", domain: "127.0.0.1")
+          assert cookie_at[session.get(redirect[a, "#{a}/echo"])] == "secret=1"
+          assert cookie_at[session.get(redirect[a, "#{b}/echo"])].nil?, "cookie should only be sent to its domain"
+          assert session.cookies.get_all("secret").size == 1, "session jar should not be polluted"
+
+          # Set-Cookie without domain is host-only
+          session = HTTPX.plugin(:follow_redirects).plugin(:cookies)
+          assert cookie_at[session.get(redirect[a, "#{a}/echo", set: "froma=1; Path=/"])] == "froma=1"
+          assert cookie_at[session.get(redirect[a, "#{b}/echo", set: "froma=2; Path=/"])].nil?,
+                 "host-only cookie should not be sent to other hosts"
+          assert cookie_at[session.get("#{b}/echo")].nil?, "host-only cookie should not be sent to other hosts"
+          assert session.cookies.get("froma").domain == "127.0.0.1"
+
+          # Set-Cookie for a domain the host doesn't domain-match is ignored
+          session = HTTPX.plugin(:follow_redirects).plugin(:cookies)
+          session.get(redirect[a, "#{a}/echo", set: "evil=1; Path=/; Domain=localhost"])
+          assert session.cookies.get("evil").nil?
+          assert cookie_at[session.get("#{b}/echo")].nil?
+        end
+      end
+
       def test_plugin_cookies_jar_management
         cookie_header = lambda do |response|
           JSON.parse(response.to_s)["headers"]

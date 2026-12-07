@@ -10,6 +10,12 @@ module HTTPX
     # https://gitlab.com/os85/httpx/wikis/Cookies
     #
     module Cookies
+      def self.subplugins
+        {
+          follow_redirects: FollowRedirectsCookies,
+        }
+      end
+
       def self.load_dependencies(*)
         require "httpx/plugins/cookies/jar"
         require "httpx/plugins/cookies/cookie"
@@ -41,7 +47,7 @@ module HTTPX
 
         def build_request(*)
           request = super
-          request.headers.set_cookie(request.options.cookies[request.uri])
+          set_request_cookies(request)
           request
         end
 
@@ -52,6 +58,11 @@ module HTTPX
         end
 
         private
+
+        # sets the "cookie" header of +request+ with the cookies from the jar which can be sent to its URI.
+        def set_request_cookies(request)
+          request.headers.set_cookie(request.options.cookies[request.uri])
+        end
 
         def set_request_callbacks(request)
           super
@@ -66,12 +77,65 @@ module HTTPX
       end
 
       module HeadersMethods
+        # adds the "cookie" header for +cookies+, and returns its value (or nil, if there are no cookies).
         def set_cookie(cookies)
           return if cookies.empty?
 
           header_value = cookies.sort.join("; ")
 
           add("cookie", header_value)
+
+          header_value
+        end
+      end
+
+      # The cookies of each request of the redirect chain are calculated from the jar, for its URI.
+      # Cookies set by the caller (via the "cookie" header of the first request, or stored in the jar
+      # without a domain, i.e. via the +:cookies+ option) are not sent once the redirect chain leaves the
+      # origin of the first request (unless the +:allow_auth_to_other_origins+ option is set).
+      module FollowRedirectsCookies
+        module InstanceMethods
+          private
+
+          def set_request_cookies(request)
+            request.jar_cookie_header = super
+          end
+
+          def redirect_request_headers(*)
+            super.tap do |headers|
+              headers.delete("cookie")
+            end
+          end
+        end
+
+        module RequestMethods
+          # the "cookie" header value set from the session's cookie jar, if any.
+          attr_accessor :jar_cookie_header
+
+          def initialize(*)
+            super
+            @jar_cookie_header = nil
+          end
+
+          def redirect_request=(req)
+            previous_request = redirect_request
+
+            super
+
+            cookies = req.options.cookies[req.uri]
+
+            if !req.left_origin? || req.options.allow_auth_to_other_origins
+              req.headers.delete("cookie")
+              # only set cookies from the previous request which weren't explicitly set by the user (via the `:cookis`) option.
+              (previous_request.headers.get("cookie") - [previous_request.jar_cookie_header]).each do |cookie|
+                req.headers.add("cookie", cookie)
+              end
+            else
+              cookies = cookies.reject { |ck| ck.domain.nil? }
+            end
+
+            req.jar_cookie_header = req.headers.set_cookie(cookies)
+          end
         end
       end
 
