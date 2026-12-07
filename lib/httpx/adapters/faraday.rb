@@ -7,7 +7,7 @@ require "faraday"
 module Faraday
   class Adapter
     class HTTPX < Faraday::Adapter
-      def initialize(app = nil, opts = {}, &block)
+      def initialize(...)
         @connection = @bind = nil
         super
       end
