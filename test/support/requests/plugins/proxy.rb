@@ -166,7 +166,7 @@ module Requests
         assert connect_requests.size == 1
         connect_req = connect_requests.first
         assert connect_req.verb == "CONNECT"
-        connect_req.headers["host"] == uri.authority
+        assert connect_req.authority == uri.authority # sent as the "host" header
       end
 
       def test_plugin_proxy_concurrency
@@ -194,7 +194,7 @@ module Requests
         assert connect_requests.size == 1
         connect_req = connect_requests.first
         assert connect_req.verb == "CONNECT"
-        connect_req.headers["host"] == uri.authority
+        assert connect_req.authority == uri.authority # sent as the "host" header
       end
 
       def test_plugin_tunnel_connect_http1_proxy_headers
@@ -218,7 +218,7 @@ module Requests
         assert connect_requests.size == 1
         connect_req = connect_requests.first
         assert connect_req.verb == "CONNECT"
-        connect_req.headers["foo"] == "bar"
+        assert connect_req.headers["foo"] == "bar"
       end
 
       def test_plugin_proxy_http_persistent_connect_proxy_reconnect
@@ -290,7 +290,7 @@ module Requests
         assert connect_requests.size == 1
         connect_req = connect_requests.first
         assert connect_req.verb == "CONNECT"
-        connect_req.headers["host"] == uri.authority
+        assert connect_req.authority == uri.authority # sent as the "host" header
       end
 
       def test_plugin_http_proxy_auth_options
