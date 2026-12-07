@@ -25,8 +25,8 @@ module HTTPX
 
     protected
 
-    def callbacks(type = nil)
-      return @callbacks unless type
+    def callbacks(type = (no_type = nil))
+      return @callbacks if no_type
 
       @callbacks ||= Hash.new { |h, k| h[k] = [] }
       @callbacks[type]
