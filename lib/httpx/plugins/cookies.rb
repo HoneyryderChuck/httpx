@@ -29,11 +29,12 @@ module HTTPX
           return super unless block_given?
 
           super do |session|
-            old_cookies_jar = @options.cookies.dup
+            options = @options
+            @options = @options.merge(cookies: @options.cookies.dup)
             begin
               yield session
             ensure
-              @options = @options.merge(cookies: old_cookies_jar)
+              @options = options
             end
           end
         end
