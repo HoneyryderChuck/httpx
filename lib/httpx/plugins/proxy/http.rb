@@ -135,10 +135,16 @@ module HTTPX
               return unless @state == :idle
 
               @io.connect
-              return unless @io.connected?
+              close_sibling if @io.state == :connected
+              return if @state == :closed || !@io.connected?
+
+              if @pending.empty?
+                reset
+                return
+              end
 
               build_http_proxy_parser
-              return if @state == :connected
+              return if @state == :connected || @state == :closed
             when :connected
               return unless @state == :idle || @state == :connecting
 
@@ -155,31 +161,17 @@ module HTTPX
             super
           end
 
-          def __http_proxy_connect
-            req = @pending.first
-            enable_proxy_tunnel = (
-              req.options.enable_proxy_tunnel.nil? && req && req.uri.scheme == "https"
-            ) || req.options.enable_proxy_tunnel
-
-            if enable_proxy_tunnel
-              connect_request = @options.connect_request_class.new(req.uri, @options)
-              send(connect_request)
-            else
-              handle_transition(:connected)
-            end
-          end
-
           def build_http_proxy_parser
-            req = @pending.first
-            enable_proxy_tunnel = (
-              req.options.enable_proxy_tunnel.nil? &&
-              # if the first request after CONNECT is to an https address, it is assumed that
-              # all requests in the queue are not only ALL HTTPS, but they also share the certificate,
-              # and therefore, will share the connection.
-              req.uri.scheme == "https"
-            ) || req.options.enable_proxy_tunnel
-
             @tunnel_parser || begin
+              req = @pending.first
+              enable_proxy_tunnel = (
+                req.options.enable_proxy_tunnel.nil? &&
+                # if the first request after CONNECT is to an https address, it is assumed that
+                # all requests in the queue are not only ALL HTTPS, but they also share the certificate,
+                # and therefore, will share the connection.
+                req.uri.scheme == "https"
+              ) || req.options.enable_proxy_tunnel
+
               if @parser
                 # in case this happens, requests from @parser need to be reenqueued for delivery.
                 @parser.reset_requests
@@ -252,10 +244,13 @@ module HTTPX
 
           def __http_on_connect(request, response)
             if response.is_a?(Response) && response.status == 200
-              req = @pending.first
-              request_uri = req.uri
-              @io = ProxySSL.new(@io, request_uri, @options) if request_uri.scheme == "https"
-              transition(:connected)
+              if (req = @pending.first)
+                request_uri = req.uri
+                @io = ProxySSL.new(@io, request_uri, @options) if request_uri.scheme == "https"
+                transition(:connected)
+              else
+                reset
+              end
               throw(:called)
             elsif response.is_a?(Response) &&
                   response.status == 407 &&

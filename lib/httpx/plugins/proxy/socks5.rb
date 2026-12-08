@@ -64,7 +64,13 @@ module HTTPX
               return unless @state == :idle
 
               @io.connect
-              return unless @io.connected?
+              close_sibling if @io.state == :connected
+              return if @state == :closed || !@io.connected?
+
+              if @pending.empty?
+                reset
+                return
+              end
 
               @write_buffer << Packet.negotiate(@options.proxy)
               __socks5_proxy_connect
@@ -76,6 +82,11 @@ module HTTPX
               return unless @state == :connecting || @state == :authenticating
 
               req = @pending.first
+              unless req
+                reset
+                return
+              end
+
               request_uri = req.uri
               @write_buffer << Packet.connect(request_uri)
             when :connected
@@ -116,10 +127,13 @@ module HTTPX
               version, reply, = packet.unpack("CC")
               __socks5_check_version(version)
               __on_socks5_error("socks5 negotiation error: #{reply}") unless reply == SUCCESS
-              req = @pending.first
-              request_uri = req.uri
-              @io = ProxySSL.new(@io, request_uri, @options) if request_uri.scheme == "https"
-              transition(:connected)
+              if (req = @pending.first)
+                request_uri = req.uri
+                @io = ProxySSL.new(@io, request_uri, @options) if request_uri.scheme == "https"
+                transition(:connected)
+              else
+                reset
+              end
               throw(:called)
             end
           end

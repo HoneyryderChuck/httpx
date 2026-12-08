@@ -41,10 +41,14 @@ module HTTPX
               return unless @state == :idle
 
               @io.connect
-              return unless @io.connected?
+              close_sibling if @io.state == :connected
+              return if @state == :closed || !@io.connected?
 
               req = @pending.first
-              return unless req
+              unless req
+                reset
+                return
+              end
 
               request_uri = req.uri
               @write_buffer << Packet.connect(@options.proxy, request_uri)
@@ -66,10 +70,13 @@ module HTTPX
           def __socks4_on_packet(packet)
             _version, status, _port, _ip = packet.unpack("CCnN")
             if status == GRANTED
-              req = @pending.first
-              request_uri = req.uri
-              @io = ProxySSL.new(@io, request_uri, @options) if request_uri.scheme == "https"
-              transition(:connected)
+              if (req = @pending.first)
+                request_uri = req.uri
+                @io = ProxySSL.new(@io, request_uri, @options) if request_uri.scheme == "https"
+                transition(:connected)
+              else
+                reset
+              end
               throw(:called)
             else
               on_socks4_error("socks error: #{status}")
