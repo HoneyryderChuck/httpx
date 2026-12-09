@@ -179,7 +179,7 @@ module HTTPX
 
         def interests
           if @connection.state == :connected && @handshake_completed && !@contexts.key?(Fiber.current)
-            return :w unless @pings.empty?
+            return @buffer.empty? ? :r : :rw if waiting_for_ping?
 
             return
           end
@@ -188,9 +188,7 @@ module HTTPX
         end
 
         def send(request, *)
-          add_to_context(request)
-
-          super
+          super.tap { add_to_context(request) if @streams.key?(request) }
         end
 
         def backlog?
