@@ -21,11 +21,9 @@ module HTTPX
       end
 
       module QueryRetries
-        module InstanceMethods
-          private
-
-          def retryable_request?(request, *)
-            super || request.verb == "QUERY"
+        module RequestMethods
+          def idempotent?
+            super || @verb == "QUERY"
           end
         end
       end
