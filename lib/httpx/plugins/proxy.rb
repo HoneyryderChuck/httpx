@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require "cgi"
+require "cgi/escape"
 
 module HTTPX
   class ProxyError < ConnectionError; end
@@ -88,8 +88,8 @@ module HTTPX
 
           return unless @scheme
 
-          @username = CGI.unescape(@username) if @username
-          @password = CGI.unescape(@password) if @password
+          @username = CGI.unescape(@username, Encoding::UTF_8) if @username
+          @password = CGI.unescape(@password, Encoding::UTF_8) if @password
 
           @authenticator = load_authenticator(@scheme, @username, @password, **extra)
         end
