@@ -9,7 +9,7 @@ module HTTPX
       end
 
       module QueryRetries
-        module InstanceMethods
+        module RequestMethods : Request
         end
       end
     end

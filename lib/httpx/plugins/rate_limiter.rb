@@ -24,7 +24,9 @@ module HTTPX
         private
 
         def retryable_request?(request, response, options)
-          super || rate_limit_error?(response)
+          super ||
+            # only retry rate-limited requests which weren't fully buffered
+            (rate_limit_error?(response) && request.state != :done)
         end
 
         def retryable_response?(response, options)

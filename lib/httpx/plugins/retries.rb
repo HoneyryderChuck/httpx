@@ -84,7 +84,7 @@ module HTTPX
       # adds support for the following options:
       #
       # :max_retries :: max number of times a request will be retried (defaults to <tt>3</tt>).
-      # :retry_change_requests :: whether idempotent requests are retried (defaults to <tt>false</tt>).
+      # :retry_change_requests :: whether non-idempotent requests are retried (defaults to <tt>false</tt>).
       # :retry_after:: seconds after which a request is retried; can also be a callable object (i.e. <tt>->(req, res) { ... } </tt>)
       #                or the name of a supported backoff algorithm (i.e. <tt>:exponential_backoff</tt>).
       # :retry_jitter :: number of seconds applied to *:retry_after* (must be a callable, i.e. <tt>->(retry_after) { ... } </tt>).
@@ -195,7 +195,7 @@ module HTTPX
 
         # returns whether +request+ can be retried.
         def retryable_request?(request, _, options)
-          IDEMPOTENT_METHODS.include?(request.verb) || options.retry_change_requests
+          request.idempotent? || options.retry_change_requests
         end
 
         def retryable_response?(response, options)
@@ -276,6 +276,10 @@ module HTTPX
           super
           @retries = @options.max_retries
           @partial_response = nil
+        end
+
+        def idempotent?
+          IDEMPOTENT_METHODS.include?(@verb)
         end
 
         def response=(response)
