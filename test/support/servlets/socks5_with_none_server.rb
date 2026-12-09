@@ -1,38 +1,17 @@
 # frozen_string_literal: true
 
-class Sock5WithNoneServer
-  attr_reader :origin
+require_relative "test"
 
-  def initialize
-    @port = 0
-    @host = "localhost"
+class Sock5WithNoneServer < Socks5Server
+  private
 
-    @server = TCPServer.new(0)
+  def handle_socket(sock)
+    # skip verification
+    read_greeting(sock)
 
-    _, port, ip, _ = @server.addr
-    @origin = URI::Generic.build(scheme: "socks5", host: ip, port: port)
-  end
-
-  def shutdown
-    @server.close
-  end
-
-  def start
-    begin
-      loop do
-        sock = @server.accept
-
-        handshake = sock.readpartial(10)
-
-        _version, _num, *_meth = handshake.unpack("C*")
-
-        # not gonna bother verifying
-        packet = [5, 0xff].pack("CC")
-
-        sock.print(packet)
-        sock.flush
-      end
-    rescue IOError
-    end
+    write_method(sock, NO_ACCEPTABLE_METHODS)
+  rescue IOError, SystemCallError
+  ensure
+    sock.close
   end
 end
