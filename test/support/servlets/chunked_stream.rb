@@ -7,10 +7,13 @@ require_relative "test"
 # When +gate+ (a Thread::Queue) is passed, it waits for an item to be
 # pushed to it before sending each chunk past the first.
 class ChunkedStream < TestHTTP2Server
+  attr_reader :requests_received
+
   def initialize(chunks:, gate: nil, **kwargs)
     super(**kwargs)
     @chunks = chunks
     @gate = gate
+    @requests_received = 0
   end
 
   private
@@ -26,6 +29,7 @@ class ChunkedStream < TestHTTP2Server
 
   def handle_http1_chunked_encoding(sock)
     sock.readpartial(2048) # enough to read headers
+    @requests_received += 1
     sock.write "HTTP/1.1 200 OK\r\n" \
                "Connection: close\r\n" \
                "Content-Type: application/octet-stream\r\n" \
@@ -42,6 +46,7 @@ class ChunkedStream < TestHTTP2Server
 
   def handle_request(_conn, stream)
     stream.on(:half_close) do
+      @requests_received += 1
       stream.headers({ ":status" => "200", "content-type" => "application/octet-stream" }, end_stream: false)
 
       each_chunk { |chunk| stream.data(chunk, end_stream: false) }

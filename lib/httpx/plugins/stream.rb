@@ -16,7 +16,7 @@ module HTTPX
     def each(&block)
       return enum_for(__method__) unless block
 
-      if @chunk_source || !@buffered_chunks.empty?
+      if @chunk_source || !@buffered_chunks.empty? || @request.response
         # streaming already started, let's finish it
         while (chunk = next_chunk)
           block.call(chunk)
