@@ -234,6 +234,92 @@ class TestHTTP2Server
   end
 end
 
+class Socks5Server
+  VERSION = 5
+  NO_AUTH = 0
+  NO_ACCEPTABLE_METHODS = 0xff
+
+  attr_reader :origin
+
+  def initialize
+    @server = TCPServer.new("127.0.0.1", 0)
+    @peers = {}
+
+    _, port, ip, _ = @server.addr
+    @origin = URI::Generic.build(scheme: "socks5", host: ip, port: port)
+  end
+
+  def port
+    @origin.port
+  end
+
+  def shutdown
+    @server.close
+    @peers.each_key { |io| io.close unless io.closed? }
+    @peers.clear
+  end
+
+  def start
+    loop do
+      readables, = IO.select([@server, *@peers.keys])
+
+      readables.each do |io|
+        if io == @server
+          handle_socket(@server.accept)
+        elsif @peers.key?(io)
+          relay(io)
+        end
+      end
+    end
+  rescue IOError
+  end
+
+  private
+
+  def handle_socket(_sock)
+    raise NotImplementedError
+  end
+
+  def read_greeting(sock)
+    greeting = sock.read(2)
+    return unless greeting && greeting.bytesize == 2
+
+    version, nmethods = greeting.unpack("CC")
+    return unless version == VERSION
+
+    sock.read(nmethods).unpack("C*")
+  end
+
+  def write_method(sock, method)
+    sock.write([VERSION, method].pack("CC"))
+  end
+
+  def tunnel(a, b)
+    @peers[a] = b
+    @peers[b] = a
+  end
+
+  def relay(io)
+    data = io.read_nonblock(16_384, exception: false)
+
+    return if data == :wait_readable
+
+    if data.nil?
+      close_tunnel(io)
+    else
+      @peers[io].write(data)
+    end
+  rescue IOError, SystemCallError
+    close_tunnel(io)
+  end
+
+  def close_tunnel(io)
+    peer_io = @peers.delete(io)
+    @peers.delete(peer_io)
+    [io, peer_io].each { |sock| sock.close if sock && !sock.closed? }
+  end
+end
+
 class TestDNSResolver
   attr_reader :queries, :answers
 

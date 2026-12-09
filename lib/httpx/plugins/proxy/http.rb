@@ -139,6 +139,7 @@ module HTTPX
               return if @state == :closed || !@io.connected?
 
               if @pending.empty?
+                # give up if not main sibling and no pending request was merged from the main sibling.
                 reset
                 return
               end
