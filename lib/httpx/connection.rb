@@ -205,7 +205,7 @@ module HTTPX
     def io_connected?
       return @coalesced_connection.io_connected? if @coalesced_connection
 
-      @io && (@io.state == :connected || @io.connected?)
+      @io && !@io.closed?
     end
 
     def connecting?(state = @state)
