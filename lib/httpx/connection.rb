@@ -205,7 +205,7 @@ module HTTPX
     def io_connected?
       return @coalesced_connection.io_connected? if @coalesced_connection
 
-      @io && @io.state == :connected
+      @io && (@io.state == :connected || @io.connected?)
     end
 
     def connecting?(state = @state)
@@ -953,7 +953,7 @@ module HTTPX
         @io.connect
         close_sibling if @io.state == :connected
 
-        return unless @io.connected?
+        return if @state == :closed || !@io.connected?
 
         @connected_at = Utils.now
 
@@ -1031,17 +1031,21 @@ module HTTPX
 
       return unless sibling
 
-      if sibling.io_connected?
-        reset
-        # TODO: transition connection to closed
-      end
-
-      unless sibling.state == :closed
-        merge(sibling) unless @main_sibling
-        sibling.force_reset(true)
-      end
-
       @sibling = nil
+
+      if sibling.io_connected?
+        sibling.merge(self) if @main_sibling
+        force_reset(true)
+        return
+      end
+
+      if sibling.state == :closed
+        force_reset(true) if !@main_sibling && @pending.empty?
+        return
+      end
+
+      merge(sibling) unless @main_sibling
+      sibling.force_reset(true)
     end
 
     def purge_after_closed
