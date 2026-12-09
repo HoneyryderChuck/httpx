@@ -1034,16 +1034,19 @@ module HTTPX
       @sibling = nil
 
       if sibling.io_connected?
+        # sibling connected first, so it merges itself to the main sibling and force-closes itself.
         sibling.merge(self) if @main_sibling
         force_reset(true)
         return
       end
 
       if sibling.state == :closed
+        # the main sibling closed and there are no pending requests, so just leave abruptly.
         force_reset(true) if !@main_sibling && @pending.empty?
         return
       end
 
+      # self wins the race.
       merge(sibling) unless @main_sibling
       sibling.force_reset(true)
     end
