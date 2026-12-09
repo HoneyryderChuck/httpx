@@ -127,6 +127,22 @@ module Requests
         end
       end
 
+      def test_plugin_stream_each_after_buffering_empty_body
+        start_test_servlet(ChunkedStream, chunks: [], tls: tls?) do |server|
+          session = HTTPX.plugin(:stream)
+                         .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+          response = session.get("#{server.origin}/", stream: true)
+
+          verify_status(response, 200) # forces buffering, which drains the empty payload
+          # resending the request would block on a server which only answers once.
+          Timeout.timeout(5) do
+            assert response.each.to_a.empty?, "no chunks should have been yielded"
+            assert response.each_line.to_a.empty?, "no lines should have been yielded"
+          end
+          assert server.requests_received == 1, "request should not have been resent (sent #{server.requests_received} times)"
+        end
+      end
+
       def test_plugin_stream_read_only_drains_on_read
         gate = Thread::Queue.new
         start_test_servlet(ChunkedStream, chunks: %w[aaaa bbbb cccc], gate: gate, tls: tls?) do |server|
