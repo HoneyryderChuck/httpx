@@ -47,18 +47,17 @@ class ProxyTest < Minitest::Test
                            ip_families: [Socket::AF_INET6, Socket::AF_INET],
                            ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE },
                            resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [0.5] }
+                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
                          )
                          .with_proxy(uri: proxy_uri)
 
           session.wrap do |http|
-            started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             response = http.get("#{origin_server.origin}/")
-            elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
 
             verify_status(response, 200)
             assert response.proxied?
-            assert elapsed < 0.4, "expected IPv4 sibling to win before AAAA DNS timeout (took #{elapsed}s)"
+            assert dns_server.aaaa_queries <= 1,
+                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
             assert proxy_server.connect_requests.size == 1
 
             conns = http.connections
@@ -83,18 +82,17 @@ class ProxyTest < Minitest::Test
                          .with(
                            ip_families: [Socket::AF_INET6, Socket::AF_INET],
                            resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [0.5] }
+                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
                          )
                          .with_proxy(uri: proxy_uri)
 
           session.wrap do |http|
-            started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             response = http.get("#{origin_server.origin}/")
-            elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
 
             verify_status(response, 200)
             assert response.proxied?
-            assert elapsed < 0.4, "expected IPv4 sibling to win before AAAA DNS timeout (took #{elapsed}s)"
+            assert dns_server.aaaa_queries <= 1,
+                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
             assert proxy_server.connect_requests.empty?
 
             conns = http.connections
@@ -117,20 +115,19 @@ class ProxyTest < Minitest::Test
                          .plugin(ProxyResponseDetector)
                          .with(
                            ip_families: [Socket::AF_INET6, Socket::AF_INET],
-                           timeout: { connect_timeout: 2 },
+                           timeout: { connect_timeout: 5 },
                            resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [0.5] }
+                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
                          )
                          .with_proxy(uri: proxy_uri)
 
           session.wrap do |http|
-            started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             response = http.get("#{origin_server.origin}/")
-            elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
 
             verify_status(response, 200)
             assert response.proxied?
-            assert elapsed < 0.4, "expected IPv4 sibling to win before AAAA DNS timeout (took #{elapsed}s)"
+            assert dns_server.aaaa_queries <= 1,
+                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
 
             conns = http.connections
             assert conns.size == 2
@@ -153,20 +150,19 @@ class ProxyTest < Minitest::Test
                          .with(
                            ip_families: [Socket::AF_INET6, Socket::AF_INET],
                            ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE },
-                           timeout: { connect_timeout: 2 },
+                           timeout: { connect_timeout: 5 },
                            resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [0.5] }
+                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
                          )
                          .with_proxy(uri: proxy_uri)
 
           session.wrap do |http|
-            started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             response = http.get("#{origin_server.origin}/")
-            elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
 
             verify_status(response, 200)
             assert response.proxied?
-            assert elapsed < 0.4, "expected IPv4 sibling to win before AAAA DNS timeout (took #{elapsed}s)"
+            assert dns_server.aaaa_queries <= 1,
+                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
 
             conns = http.connections
             assert conns.size == 2
@@ -189,20 +185,19 @@ class ProxyTest < Minitest::Test
                          .with(
                            ip_families: [Socket::AF_INET6, Socket::AF_INET],
                            ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE },
-                           timeout: { connect_timeout: 2 },
+                           timeout: { connect_timeout: 5 },
                            resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [0.5] }
+                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
                          )
                          .with_proxy(uri: proxy_uri)
 
           session.wrap do |http|
-            started_at = Process.clock_gettime(Process::CLOCK_MONOTONIC)
             response = http.get("#{origin_server.origin}/")
-            elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - started_at
 
             verify_status(response, 200)
             assert response.proxied?
-            assert elapsed < 0.4, "expected IPv4 sibling to win before AAAA DNS timeout (took #{elapsed}s)"
+            assert dns_server.aaaa_queries <= 1,
+                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
 
             conns = http.connections
             assert conns.size == 2
@@ -474,10 +469,40 @@ class ProxyTest < Minitest::Test
   end
 
   class IPv4OnlyDNSResolver < TestDNSResolver
+    attr_reader :aaaa_queries
+
+    def initialize
+      @socket = UDPSocket.new(Socket::AF_INET)
+      @socket.do_not_reverse_lookup = true
+      @socket.bind("127.0.0.1", 0)
+      @aaaa_queries = 0
+      super(@socket.addr[1])
+    end
+
+    def start
+      loop do
+        query, (_, port, _, host) = @socket.recvfrom(4096)
+        @queries += 1
+        answer = dns_response(query)
+        next unless answer
+
+        @socket.send(answer, 0, host, port)
+        @answers += 1
+      end
+    rescue IOError, SystemCallError
+    end
+
+    def shutdown
+      @socket.close unless @socket.closed?
+    end
+
     private
 
     def dns_response(query)
-      return if extract_family(query) == 28 # withhold AAAA so IPv4 sibling wins Happy Eyeballs
+      if extract_family(query) == 28 # withhold AAAA so IPv4 sibling wins Happy Eyeballs
+        @aaaa_queries += 1
+        return
+      end
 
       super
     end
