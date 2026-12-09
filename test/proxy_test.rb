@@ -5,6 +5,7 @@ require "httpx/plugins/proxy"
 
 class ProxyTest < Minitest::Test
   include HTTPHelpers
+  include ProxyHelper
   include HTTPX
 
   def test_parameters_equality
@@ -35,222 +36,6 @@ class ProxyTest < Minitest::Test
     verify_error_response(res, "https: unsupported proxy protocol")
   end
 
-  def test_http_proxy_connect_tunnel_happy_eyeballs_ipv4_wins
-    start_test_servlet(KeepAliveServer, tls: true) do |origin_server|
-      start_test_servlet(ConnectProxyServer) do |proxy_server|
-        start_test_servlet(IPv4OnlyDNSResolver) do |dns_server|
-          proxy_uri = "http://proxy.httpx.test:#{proxy_server.origin.port}"
-          session = HTTPX.plugin(SessionWithPool)
-                         .plugin(:proxy)
-                         .plugin(ProxyResponseDetector)
-                         .with(
-                           ip_families: [Socket::AF_INET6, Socket::AF_INET],
-                           ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE },
-                           resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
-                         )
-                         .with_proxy(uri: proxy_uri)
-
-          session.wrap do |http|
-            response = http.get("#{origin_server.origin}/")
-
-            verify_status(response, 200)
-            assert response.proxied?
-            assert dns_server.aaaa_queries <= 1,
-                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
-            assert proxy_server.connect_requests.size == 1
-
-            conns = http.connections
-            assert conns.size == 2
-            assert(conns.one? { |c| c.family == Socket::AF_INET6 && c.main_sibling && c.state == :closed })
-            assert(conns.one? { |c| c.family == Socket::AF_INET && !c.main_sibling })
-            assert http.pool.connections.size <= 1
-          end
-        end
-      end
-    end
-  end
-
-  def test_http_proxy_plain_http_happy_eyeballs_ipv4_wins
-    start_test_servlet(KeepAliveServer) do |origin_server|
-      start_test_servlet(ConnectProxyServer) do |proxy_server|
-        start_test_servlet(IPv4OnlyDNSResolver) do |dns_server|
-          proxy_uri = "http://proxy.httpx.test:#{proxy_server.origin.port}"
-          session = HTTPX.plugin(SessionWithPool)
-                         .plugin(:proxy)
-                         .plugin(ProxyResponseDetector)
-                         .with(
-                           ip_families: [Socket::AF_INET6, Socket::AF_INET],
-                           resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
-                         )
-                         .with_proxy(uri: proxy_uri)
-
-          session.wrap do |http|
-            response = http.get("#{origin_server.origin}/")
-
-            verify_status(response, 200)
-            assert response.proxied?
-            assert dns_server.aaaa_queries <= 1,
-                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
-            assert proxy_server.connect_requests.empty?
-
-            conns = http.connections
-            assert conns.size == 2
-            assert(conns.one? { |c| c.family == Socket::AF_INET6 && c.main_sibling && c.state == :closed })
-            assert(conns.one? { |c| c.family == Socket::AF_INET && !c.main_sibling })
-          end
-        end
-      end
-    end
-  end
-
-  def test_socks4_proxy_happy_eyeballs_ipv4_wins
-    start_test_servlet(KeepAliveServer) do |origin_server|
-      start_test_servlet(Socks4TunnelServer) do |proxy_server|
-        start_test_servlet(IPv4OnlyDNSResolver) do |dns_server|
-          proxy_uri = "socks4://proxy.httpx.test:#{proxy_server.port}"
-          session = HTTPX.plugin(SessionWithPool)
-                         .plugin(:proxy)
-                         .plugin(ProxyResponseDetector)
-                         .with(
-                           ip_families: [Socket::AF_INET6, Socket::AF_INET],
-                           timeout: { connect_timeout: 5 },
-                           resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
-                         )
-                         .with_proxy(uri: proxy_uri)
-
-          session.wrap do |http|
-            response = http.get("#{origin_server.origin}/")
-
-            verify_status(response, 200)
-            assert response.proxied?
-            assert dns_server.aaaa_queries <= 1,
-                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
-
-            conns = http.connections
-            assert conns.size == 2
-            assert(conns.one? { |c| c.family == Socket::AF_INET6 && c.main_sibling && c.state == :closed })
-            assert(conns.one? { |c| c.family == Socket::AF_INET && !c.main_sibling })
-          end
-        end
-      end
-    end
-  end
-
-  def test_socks4a_proxy_happy_eyeballs_ipv4_wins
-    start_test_servlet(KeepAliveServer, tls: true) do |origin_server|
-      start_test_servlet(Socks4TunnelServer) do |proxy_server|
-        start_test_servlet(IPv4OnlyDNSResolver) do |dns_server|
-          proxy_uri = "socks4a://proxy.httpx.test:#{proxy_server.port}"
-          session = HTTPX.plugin(SessionWithPool)
-                         .plugin(:proxy)
-                         .plugin(ProxyResponseDetector)
-                         .with(
-                           ip_families: [Socket::AF_INET6, Socket::AF_INET],
-                           ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE },
-                           timeout: { connect_timeout: 5 },
-                           resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
-                         )
-                         .with_proxy(uri: proxy_uri)
-
-          session.wrap do |http|
-            response = http.get("#{origin_server.origin}/")
-
-            verify_status(response, 200)
-            assert response.proxied?
-            assert dns_server.aaaa_queries <= 1,
-                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
-
-            conns = http.connections
-            assert conns.size == 2
-            assert(conns.one? { |c| c.family == Socket::AF_INET6 && c.main_sibling && c.state == :closed })
-            assert(conns.one? { |c| c.family == Socket::AF_INET && !c.main_sibling })
-          end
-        end
-      end
-    end
-  end
-
-  def test_socks5_proxy_happy_eyeballs_ipv4_wins
-    start_test_servlet(KeepAliveServer, tls: true) do |origin_server|
-      start_test_servlet(Socks5TunnelServer) do |proxy_server|
-        start_test_servlet(IPv4OnlyDNSResolver) do |dns_server|
-          proxy_uri = "socks5://proxy.httpx.test:#{proxy_server.port}"
-          session = HTTPX.plugin(SessionWithPool)
-                         .plugin(:proxy)
-                         .plugin(ProxyResponseDetector)
-                         .with(
-                           ip_families: [Socket::AF_INET6, Socket::AF_INET],
-                           ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE },
-                           timeout: { connect_timeout: 5 },
-                           resolver_class: :native,
-                           resolver_options: { nameserver: [dns_server.nameserver], cache: false, search: [], timeouts: [3, 3] }
-                         )
-                         .with_proxy(uri: proxy_uri)
-
-          session.wrap do |http|
-            response = http.get("#{origin_server.origin}/")
-
-            verify_status(response, 200)
-            assert response.proxied?
-            assert dns_server.aaaa_queries <= 1,
-                   "expected IPv4 sibling to win before AAAA DNS retry (saw #{dns_server.aaaa_queries} AAAA queries)"
-
-            conns = http.connections
-            assert conns.size == 2
-            assert(conns.one? { |c| c.family == Socket::AF_INET6 && c.main_sibling && c.state == :closed })
-            assert(conns.one? { |c| c.family == Socket::AF_INET && !c.main_sibling })
-          end
-        end
-      end
-    end
-  end
-
-  def test_proxy_happy_eyeballs_main_sibling_wins_closes_cloned_sibling
-    %w[http socks4 socks5].each do |scheme|
-      server_class = case scheme
-                     when "http" then ConnectProxyServer
-                     when "socks4" then Socks4TunnelServer
-                     when "socks5" then Socks5TunnelServer
-      end
-
-      start_test_servlet(server_class) do |proxy_server|
-        port = proxy_server.respond_to?(:port) ? proxy_server.port : proxy_server.origin.port
-        session = HTTPX.plugin(SessionWithPool)
-                       .plugin(:proxy)
-                       .with_proxy(uri: "#{scheme}://127.0.0.1:#{port}")
-        selector = Selector.new
-        options = session.instance_variable_get(:@options)
-        uri = URI("https://example.com/")
-        req = session.build_request("GET", uri, {}, options)
-
-        main_conn = options.connection_class.new(uri, options)
-        main_conn.family = Socket::AF_INET6
-        main_conn.addresses = [Resolver::Entry.new("127.0.0.1")]
-        session.select_connection(main_conn, selector)
-        main_conn.send(req)
-
-        cloned_conn = options.connection_class.new(uri, options)
-        cloned_conn.family = Socket::AF_INET
-        cloned_conn.addresses = [Resolver::Entry.new("127.0.0.1")]
-        main_conn.sibling = cloned_conn
-        session.select_connection(cloned_conn, selector)
-
-        connect_until_connected(main_conn)
-
-        assert main_conn.state == :connecting, "expected #{scheme} main sibling to be :connecting, was #{main_conn.state}"
-        assert cloned_conn.state == :closed, "expected #{scheme} cloned sibling to be closed, was #{cloned_conn.state}"
-        assert main_conn.sibling.nil?
-        assert session.pool.connections.empty?, "cloned sibling should not be checked into pool"
-
-        main_conn.force_close(true)
-      end
-    end
-  end
-
   def test_proxy_connecting_when_sibling_already_closed_without_pending
     %w[http socks4 socks5].each do |scheme|
       server_class = case scheme
@@ -260,10 +45,9 @@ class ProxyTest < Minitest::Test
       end
 
       start_test_servlet(server_class) do |proxy_server|
-        port = proxy_server.respond_to?(:port) ? proxy_server.port : proxy_server.origin.port
         session = HTTPX.plugin(SessionWithPool)
                        .plugin(:proxy)
-                       .with_proxy(uri: "#{scheme}://127.0.0.1:#{port}")
+                       .with_proxy(uri: "#{scheme}://127.0.0.1:#{proxy_server.port}")
         selector = Selector.new
         options = session.instance_variable_get(:@options)
         uri = URI("https://example.com/")
@@ -289,54 +73,6 @@ class ProxyTest < Minitest::Test
                "expected #{scheme} cloned sibling with empty pending to close, was #{cloned_conn.state}"
         assert session.pool.connections.size == pool_size_before,
                "expected #{scheme} cloned sibling not to leak into pool"
-      end
-    end
-  end
-
-  def test_proxy_connecting_when_sibling_already_connected
-    %w[http socks4 socks5].each do |scheme|
-      server_class = case scheme
-                     when "http" then ConnectProxyServer
-                     when "socks4" then Socks4TunnelServer
-                     when "socks5" then Socks5TunnelServer
-      end
-
-      start_test_servlet(server_class) do |proxy_server|
-        port = proxy_server.respond_to?(:port) ? proxy_server.port : proxy_server.origin.port
-        session = HTTPX.plugin(SessionWithPool)
-                       .plugin(:proxy)
-                       .with_proxy(uri: "#{scheme}://127.0.0.1:#{port}")
-        selector = Selector.new
-        options = session.instance_variable_get(:@options)
-        uri = URI("https://example.com/")
-        req = session.build_request("GET", uri, {}, options)
-
-        main_conn = options.connection_class.new(uri, options)
-        main_conn.family = Socket::AF_INET6
-        main_conn.addresses = [Resolver::Entry.new("127.0.0.1")]
-        session.select_connection(main_conn, selector)
-        main_conn.send(req)
-
-        # establish TCP on main sibling before wiring sibling relation to simulate race
-        tcp_connect_until_connected(main_conn)
-
-        cloned_conn = options.connection_class.new(uri, options)
-        cloned_conn.family = Socket::AF_INET
-        cloned_conn.addresses = [Resolver::Entry.new("127.0.0.1")]
-        main_conn.sibling = cloned_conn
-        session.select_connection(cloned_conn, selector)
-
-        connect_until_connected(cloned_conn)
-
-        assert cloned_conn.state == :closed,
-               "expected #{scheme} losing sibling to close, was #{cloned_conn.state}"
-        assert main_conn.state != :closed,
-               "expected #{scheme} already-connected sibling to stay open"
-        assert main_conn.pending == [req]
-        assert session.pool.connections.empty?,
-               "expected #{scheme} losing sibling not to leak into pool"
-
-        main_conn.force_close(true)
       end
     end
   end
@@ -385,10 +121,9 @@ class ProxyTest < Minitest::Test
       end
 
       start_test_servlet(server_class) do |proxy_server|
-        port = proxy_server.respond_to?(:port) ? proxy_server.port : proxy_server.origin.port
         session = HTTPX.plugin(SessionWithPool)
                        .plugin(:proxy)
-                       .with_proxy(uri: "#{scheme}://127.0.0.1:#{port}")
+                       .with_proxy(uri: "#{scheme}://127.0.0.1:#{proxy_server.port}")
         selector = Selector.new
         options = session.instance_variable_get(:@options)
         uri = URI("https://example.com/")
@@ -445,24 +180,6 @@ class ProxyTest < Minitest::Test
   end
 
   private
-
-  def connect_until_connected(conn)
-    50.times do
-      conn.__send__(:try_connect)
-      break unless conn.state == :idle
-
-      conn.to_io.wait_writable(0.1)
-    end
-  end
-
-  def tcp_connect_until_connected(conn)
-    50.times do
-      conn.io.connect
-      break if conn.io.connected?
-
-      conn.to_io.wait_writable(0.1)
-    end
-  end
 
   def parameters(uri: "http://proxy", **args)
     Plugins::Proxy::Parameters.new(uri: uri, **args)

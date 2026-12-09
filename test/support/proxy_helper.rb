@@ -101,4 +101,24 @@ module ProxyHelper
   def fetch_socks_proxies
     Net::HTTP.get_response(URI("https://free-proxy-list.net/socks-proxy.html")).body
   end
+
+  # drives +conn+ through connection establishment (including the proxy handshake).
+  def connect_until_connected(conn)
+    50.times do
+      conn.__send__(:try_connect)
+      break unless conn.state == :idle
+
+      conn.to_io.wait_writable(0.1)
+    end
+  end
+
+  # only establishes the TCP connection of +conn+.
+  def tcp_connect_until_connected(conn)
+    50.times do
+      conn.io.connect
+      break if conn.io.connected?
+
+      conn.to_io.wait_writable(0.1)
+    end
+  end
 end

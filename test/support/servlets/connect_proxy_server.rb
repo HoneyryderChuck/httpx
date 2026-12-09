@@ -38,6 +38,10 @@ class ConnectProxyServer < WEBrick::HTTPProxyServer
     URI::HTTP.build(host: ip, port: port)
   end
 
+  def port
+    origin.port
+  end
+
   def connect_requests
     @connect_requests ||= []
   end
