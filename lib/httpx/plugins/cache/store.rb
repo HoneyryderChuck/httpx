@@ -14,19 +14,38 @@ module HTTPX::Plugins
       end
 
       def get(request)
+        key = request.response_cache_key
+
         @store_mutex.synchronize do
-          @store[request.response_cache_key]
+          response, stored_at = @store[key]
+
+          next unless response
+
+          if expired?(stored_at, request.options.ttl)
+            @store.delete(key)
+            next
+          end
+
+          response
         end
       end
 
       def set(request, response)
         @store_mutex.synchronize do
-          cached_response = @store[request.response_cache_key]
+          cached_response, _ = @store[request.response_cache_key]
 
           cached_response.close if cached_response
 
-          @store[request.response_cache_key] = response
+          @store[request.response_cache_key] = [response, HTTPX::Utils.now]
         end
+      end
+
+      private
+
+      def expired?(stored_at, ttl)
+        return false if ttl == Float::INFINITY
+
+        (HTTPX::Utils.now - stored_at) >= ttl
       end
     end
   end

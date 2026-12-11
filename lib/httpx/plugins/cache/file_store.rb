@@ -29,6 +29,11 @@ module HTTPX::Plugins
 
         return unless File.exist?(path)
 
+        if expired?(path, request.options.ttl)
+          evict(path)
+          return
+        end
+
         File.open(path, mode: File::RDONLY | File::BINARY) do |f|
           f.flock(File::Constants::LOCK_SH)
 
@@ -86,6 +91,20 @@ module HTTPX::Plugins
       end
 
       private
+
+      def expired?(path, ttl)
+        return false if ttl == Float::INFINITY
+
+        (Time.now - File.mtime(path)) >= ttl
+      rescue Errno::ENOENT
+        true
+      end
+
+      def evict(path)
+        File.delete(path)
+      rescue Errno::ENOENT
+        # already evicted
+      end
 
       def file_path(request)
         @dir.join(request.response_cache_key)

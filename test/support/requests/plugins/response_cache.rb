@@ -54,11 +54,11 @@ module Requests
 
         response_404 = cache_client.get(build_uri("/status/404"))
         verify_status(response_404, 404)
-        assert !store.value?(response_404)
+        assert !store.values.map(&:first).include?(response_404)
 
         response_410 = cache_client.get(build_uri("/status/410"))
         verify_status(response_410, 410)
-        assert store.value?(response_410)
+        assert store.values.map(&:first).include?(response_410)
       end
 
       def test_plugin_response_cache_do_not_store_on_no_store_header
@@ -84,21 +84,21 @@ module Requests
         original = cache_client.get(cache_control_uri)
         verify_status(original, 200)
         assert cache_client.connection_count == 1, "a request should have been made"
-        assert store.value?(original)
+        assert store.values.map(&:first).include?(original)
 
         cached = cache_client.get(cache_control_uri)
         verify_status(cached, 200)
         assert cache_client.connection_count == 1, "no request should have been performed"
         assert original.body == cached.body, "bodies should have the same value"
         assert !original.body.eql?(cached.body), "bodies should have different references"
-        assert store.value?(original)
+        assert store.values.map(&:first).include?(original)
 
         sleep(2)
         after_expired = cache_client.get(cache_control_uri)
         verify_status(after_expired, 200)
         assert cache_client.connection_count == 2, "a conditional request should have been made"
-        assert !store.value?(original)
-        assert store.value?(after_expired)
+        assert !store.values.map(&:first).include?(original)
+        assert store.values.map(&:first).include?(after_expired)
       end
     end
   end

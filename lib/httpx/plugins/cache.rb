@@ -17,6 +17,7 @@ module HTTPX
         def extra_options(options)
           options.merge(
             response_cache_store: :store,
+            ttl: Float::INFINITY,
           )
         end
       end
@@ -34,12 +35,17 @@ module HTTPX
       # :response_cache_store :: object where cached responses are fetch from or stored in; defaults to <tt>:store</tt> (in-memory
       #                          cache), can be set to <tt>:file_store</tt> (file system cache store) as well, or any object which
       #                          abides by the Cache Store Interface
+      # :ttl :: number of seconds a cached response is considered fresh (since it was stored); defaults to  <tt>Float::INFINITY</tt>
+      #         (cached responses never expire).
       #
       # The Cache Store Interface requires implementation of the following methods:
       #
       # * +#get(request) -> response or nil+
       # * +#set(request, response) -> void+
       # * +#clear() -> void+)
+      #
+      # Stores are expected to not return entries which have outlived the +:ttl+ from +#get+. the built-in stores evict
+      # them on retrieval.
       #
       module OptionsMethods
         private
@@ -66,6 +72,12 @@ module HTTPX
           raise TypeError, "`:valid_cached_response` must be a callable" unless v.respond_to?(:call)
 
           v
+        end
+
+        def option_ttl(value)
+          raise TypeError, "`:ttl` must be a positive number" unless value.is_a?(Numeric) && value.positive?
+
+          Float(value)
         end
 
         def option_response_cache_store(value)

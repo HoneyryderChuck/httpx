@@ -18,7 +18,9 @@ module HTTPX
 
         def valid_cached_response: () -> ^(cacheRequest request, cacheResponse response) -> boolish
 
-         def response_cache_store: () -> Store
+        def response_cache_store: () -> Store
+
+        def ttl: () -> Float
       end
 
       module InstanceMethods

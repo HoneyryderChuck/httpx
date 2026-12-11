@@ -116,8 +116,8 @@ module HTTPX
         end
 
         # +cached_response+ is still valid if it's still fresh
-        def valid_cached_response?(_, cached_response)
-          cached_response.fresh?
+        def valid_cached_response?(request, cached_response)
+          cached_response.fresh? || super
         end
 
         # whether the +cached_response+ complies with the directives set by the +request+ "vary" header

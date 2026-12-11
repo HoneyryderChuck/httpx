@@ -113,6 +113,36 @@ module ResponseCacheStoreTests
     assert request_invalid_age.response.body == response_invalid_age.body
   end
 
+  def test_store_ttl
+    request = make_request("GET", "http://store-ttl/")
+    cached_response(request)
+    # default ttl is infinite
+    assert store.get(request)
+
+    ttl_session = response_cache_session.with(ttl: 2)
+
+    request = ttl_session.build_request("GET", "http://store-ttl-2/")
+    cached_response(request, extra_headers: { "cache-control" => "max-age=60" })
+    assert store.get(request)
+
+    prepare(request)
+    assert request.response, "expected cached response while within the ttl"
+    request.instance_variable_set(:@response, nil)
+
+    sleep(3)
+
+    # expired entries are evicted on retrieval, regardless of HTTP freshness
+    assert store.get(request).nil?
+    prepare(request)
+    assert request.response.nil?
+    assert request.cached_response.nil?
+    assert !request.headers.key?("if-none-match")
+
+    # stays evicted, even when checked with a larger ttl
+    request = response_cache_session.build_request("GET", "http://store-ttl-2/")
+    assert store.get(request).nil?
+  end
+
   def test_prepare_vary
     request = make_request("GET", "http://prepare-vary/", headers: { "accept" => "text/plain" })
     response = cached_response(request, extra_headers: { "vary" => "Accept" })

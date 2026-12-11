@@ -12,6 +12,10 @@ module HTTPX
 
         private
 
+        def expired?: (Pathname path, Float ttl) -> bool
+
+        def evict: (Pathname path) -> void
+
         def file_path: (cacheRequest request) -> Pathname
 
         def read_from_file: (cacheRequest request, File f) -> cacheResponse?

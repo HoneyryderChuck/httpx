@@ -52,6 +52,39 @@ module Requests
         assert uncached != original
       end
 
+      def test_plugin_cache_ttl
+        assert HTTPX.plugin(:cache).class.default_options.ttl == Float::INFINITY
+        assert_raises(TypeError) { HTTPX.plugin(:cache, ttl: 0) }
+        assert_raises(TypeError) { HTTPX.plugin(:cache, ttl: "1") }
+
+        cache_client = HTTPX.plugin(
+          :cache,
+          ttl: 2,
+          cache_key: ->(req) { req.uri.to_s },
+          cacheable_request: ->(_) { true },
+          cacheable_response: ->(_, res) { res.status == 200 },
+          valid_cached_response: ->(_, _) { true },
+        )
+
+        uri = build_uri("/get")
+
+        original = cache_client.get(uri)
+        verify_status(original, 200)
+        cached = cache_client.get(uri)
+        verify_status(cached, 200)
+        assert cached.cached?
+        assert original.body == cached.body
+
+        sleep(3)
+
+        uncached = cache_client.get(uri)
+        verify_status(uncached, 200)
+        assert !uncached.cached?
+        assert uncached != original
+      ensure
+        cache_client&.clear_response_cache
+      end
+
       def test_plugin_cache_error_response
         unavailable_host = URI(origin("localhost"))
         unavailable_host.port = next_available_port

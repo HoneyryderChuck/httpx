@@ -2,11 +2,15 @@ module HTTPX
   module Plugins
     module Cache
       class Store
-        @store: Hash[String, cacheResponse]
+        @store: Hash[String, [cacheResponse, Float]]
 
         @store_mutex: Thread::Mutex
 
         include _CacheStore
+
+        private
+
+        def expired?: (Float stored_at, Float ttl) -> bool
       end
     end
   end
