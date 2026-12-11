@@ -34,7 +34,7 @@ module HTTPX
 
     private
 
-    def initialize: (?(headers_input | instance)?) -> void
+    def initialize: (?(headers_input | Headers)?) -> void
 
     def array_value: (headers_value value) -> Array[_ToS]
 

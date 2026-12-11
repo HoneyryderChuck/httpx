@@ -83,9 +83,9 @@ module HTTPX
 
     def set_current_selector: (Selector? selector) -> void
 
-    def selector_store: () -> Hash[instance, Selector]
+    def selector_store: () -> Hash[Session, Selector]
 
-    def thread_selector_store: (Thread th) -> Hash[instance, Selector]?
+    def thread_selector_store: (Thread th) -> Hash[Session, Selector]?
 
     attr_reader self.default_options: Options
     self.@plugins: Array[Module]
