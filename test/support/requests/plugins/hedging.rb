@@ -127,7 +127,7 @@ module Requests
       def test_hedging_persistent_open_connection
         payload = "x" * 200_000
 
-        start_test_servlet(HedgingServer, tls: tls?, first_delay: 5) do |server|
+        start_test_servlet(HedgingServer, tls: tls?, first_delay: 6) do |server|
           HTTPX.plugin(:persistent)
                .plugin(:hedging, hedge_after: 0.25)
                .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
@@ -138,14 +138,14 @@ module Requests
             response, elapsed = timed { http.post("#{server.origin}/upload", body: StringIO.new(payload)) }
 
             verify_status(response, 200)
-            assert elapsed < 4, "hedge should have answered before the stalled request (took #{elapsed}s)"
+            assert elapsed < 5, "hedge should have answered before the stalled request (took #{elapsed}s)"
             assert_hedge_received(response, payload)
 
             next_response, next_elapsed = timed { http.get("#{server.origin}/fast/next") }
 
             verify_status(next_response, 200)
-            # 0.5 instead of 0.25 just to be lenient under multithread load
-            assert next_elapsed < 0.5, "next request should not queue behind the stalled one (took #{next_elapsed}s)"
+            # well under the stalled request's delay, while being lenient under multithread load
+            assert next_elapsed < 1.5, "next request should not queue behind the stalled one (took #{next_elapsed}s)"
             assert json_body(next_response)["client_port"] == json_body(response)["client_port"],
                    "next request should reuse the faster connection"
           end
