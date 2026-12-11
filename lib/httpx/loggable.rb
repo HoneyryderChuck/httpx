@@ -54,11 +54,11 @@ module HTTPX
       log(level: level, color: color, debug_level: debug_level, debug: debug) { ex.full_message }
     end
 
-    private
-
     def log_redact_headers(text)
       log_redact(text, @options.debug_redact == :headers)
     end
+
+    private
 
     def log_redact_body(text)
       log_redact(text, @options.debug_redact == :body)

@@ -29,6 +29,10 @@ class HTTP1ParserTest < Minitest::Test
 
     def on_complete; end
 
+    def log_redact_headers(text)
+      text
+    end
+
     private
 
     def mock_request

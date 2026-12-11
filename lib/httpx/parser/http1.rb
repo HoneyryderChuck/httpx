@@ -64,7 +64,7 @@ module HTTPX
         return unless idx
 
         (m = %r{\AHTTP(?:/(\d+\.\d+))?\s+(\d\d\d)(?:\s+(.*))?}in.match(@buffer)) ||
-          raise(Error, "wrong head line format")
+          raise(Error, "wrong head line format: #{@observer.log_redact_headers(@buffer.byteslice(0, 64).inspect)}")
         version, code, _ = m.captures
         raise(Error, "unsupported HTTP version (HTTP/#{version})") unless version && VERSIONS.include?(version)
 

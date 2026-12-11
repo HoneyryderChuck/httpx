@@ -12,6 +12,7 @@ module HTTPX
       def on_trailers: (parsed_headers trailers) -> void
       def on_data: (String data) -> void
       def on_complete: () -> void
+      def log_redact_headers: (_ToS text) -> String
     end
 
     class HTTP1

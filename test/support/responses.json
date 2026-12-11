@@ -278,7 +278,7 @@
   {
     "name": "headline wrong format",
     "raw": "TTP/1.1 200\r\n\r\n",
-    "error": "wrong head line format"
+    "error": "wrong head line format: \"TTP/1.1 200\\r\\n\\r\\n\""
   },
   {
     "name": "headline unsupported version",
