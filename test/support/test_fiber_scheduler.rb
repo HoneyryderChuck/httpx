@@ -462,7 +462,7 @@ module FiberSchedulerTestHelpers
 
   def with_test_fiber_scheduler
     Thread.start do
-      Thread.current.abort_on_exception = true
+      Thread.current.report_on_exception = true
       scheduler = TestFiberScheduler.new
       Fiber.set_scheduler scheduler
 
