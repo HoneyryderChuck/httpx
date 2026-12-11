@@ -120,21 +120,21 @@ module HTTPX
         def cacheable_request?(request)
           return false unless (call = request.options.cacheable_request)
 
-          call[request]
+          call.call(request)
         end
 
         # whether the retrieved +response+ can be cached.
         def cacheable_response?(request, response)
           return false unless (call = request.options.cacheable_response)
 
-          call[request, response]
+          call.call(request, response)
         end
 
         # whether the cached +cached_response+ is still valid for the current +request+
         def valid_cached_response?(request, cached_response)
           return false unless (call = request.options.valid_cached_response)
 
-          call[request, cached_response]
+          call.call(request, cached_response)
         end
 
         # will either assign a still-fresh cached response to +request+, or set up its HTTP
@@ -180,7 +180,7 @@ module HTTPX
         def response_cache_key
           return unless (call = @options.cache_key)
 
-          call[self]
+          call.call(self)
         end
       end
 

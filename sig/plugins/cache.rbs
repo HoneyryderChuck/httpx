@@ -10,7 +10,7 @@ module HTTPX
       end
 
       interface _CacheOptions
-        def cache_key: () -> String?
+        def cache_key: () -> ^(cacheRequest request) -> String
 
         def cacheable_request: () -> ^(cacheRequest request) -> boolish
 
