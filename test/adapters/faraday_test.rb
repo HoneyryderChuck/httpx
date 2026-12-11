@@ -84,13 +84,17 @@ class FaradayTest < Minitest::Test
 
   def test_adapter_get_ssl_fails_with_bad_cert
     err = assert_raises Faraday::SSLError do
-      faraday_connection(server_uri: "https://expired.badssl.com/", ssl: { verify: true }).get("/")
+      with_badssl_connectivity do
+        faraday_connection(server_uri: "https://expired.badssl.com/", ssl: { verify: true }).get("/")
+      end
     end
     assert_includes err.message, "certificate"
   end
 
   def test_adapter_ssl_verify_none
-    res = faraday_connection(server_uri: "https://expired.badssl.com/", ssl: { verify: false }).get("/")
+    res = with_badssl_connectivity do
+      faraday_connection(server_uri: "https://expired.badssl.com/", ssl: { verify: false }).get("/")
+    end
     assert res.status == 200
   end
 
@@ -273,6 +277,15 @@ class FaradayTest < Minitest::Test
   end
 
   private
+
+  def with_badssl_connectivity
+    yield
+  rescue Faraday::ConnectionFailed => e
+    raise unless e.cause.is_a?(Errno::ECONNRESET) || e.message.include?("Connection reset by peer")
+
+    warn "#{name}: skipping, expired.badssl.com reset the connection (#{e.message})"
+    skip "expired.badssl.com reset the connection"
+  end
 
   def origin(orig = httpbin)
     "https://#{orig}"
