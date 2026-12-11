@@ -210,7 +210,7 @@ module Requests
 
           assert events == ["aaaa", :other_fiber, "bbbb", ""], "unexpected events: #{events}"
         end
-      end if Fiber.respond_to?(:set_scheduler)
+      end if Fiber.respond_to?(:set_scheduler) && RUBY_VERSION >= "3.2.0"
 
       def test_plugin_stream_fiber_concurrency_close_stream_before_request_starts
         skip unless scheme == "https://"

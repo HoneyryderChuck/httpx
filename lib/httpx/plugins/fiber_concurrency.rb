@@ -6,6 +6,10 @@ module HTTPX
     #
     # This enables integration with fiber scheduler implementations such as [async](https://github.com/async).
     #
+    # Caveat: on rubies older than 3.2, reading a response from the +:stream+ plugin blocks the whole thread,
+    # instead of only the reading fiber, while waiting for more data. This is a known issue, for which you're
+    # recommended to upgrade your ruby.
+    #
     # # https://gitlab.com/os85/httpx/wikis/Fiber-Concurrency
     #
     module FiberConcurrency

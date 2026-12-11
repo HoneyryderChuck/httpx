@@ -384,7 +384,7 @@ module Requests
 
           assert events == [started, :writer, ping, ""], "unexpected events: #{events.inspect}"
         end
-      end if Fiber.respond_to?(:set_scheduler)
+      end if Fiber.respond_to?(:set_scheduler) && RUBY_VERSION >= "3.2.0"
 
       private
 
