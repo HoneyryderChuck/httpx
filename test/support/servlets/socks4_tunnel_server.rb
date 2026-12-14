@@ -3,7 +3,8 @@
 class Socks4TunnelServer
   attr_reader :port
 
-  def initialize
+  def initialize(reply_delay: nil)
+    @reply_delay = reply_delay
     @server = TCPServer.new("127.0.0.1", 0)
     @port = @server.addr[1]
     @threads = []
@@ -39,6 +40,7 @@ class Socks4TunnelServer
     end
 
     upstream = TCPSocket.new(host, port)
+    sleep(@reply_delay) if @reply_delay
     client.write([0, 0x5A, port, 0].pack("CCnN"))
     relay(client, upstream)
   rescue IOError, SystemCallError

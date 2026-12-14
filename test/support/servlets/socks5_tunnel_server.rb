@@ -9,6 +9,11 @@ class Socks5TunnelServer < Socks5Server
   ATYP_DOMAIN = 3
   ATYP_IPV6 = 4
 
+  def initialize(reply_delay: nil)
+    super()
+    @reply_delay = reply_delay
+  end
+
   private
 
   def handle_socket(sock)
@@ -20,6 +25,7 @@ class Socks5TunnelServer < Socks5Server
     return sock.close unless host
 
     upstream = TCPSocket.new(host, port)
+    sleep(@reply_delay) if @reply_delay
     sock.write([VERSION, 0, 0, ATYP_IPV4, 127, 0, 0, 1, 0].pack("CCCCCCCCn"))
     tunnel(sock, upstream)
   rescue IOError, SystemCallError
