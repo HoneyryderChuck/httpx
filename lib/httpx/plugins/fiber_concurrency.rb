@@ -58,7 +58,7 @@ module HTTPX
 
         # checks whether the current execution context is the one where the request was created.
         def current_context?
-          @context == Fiber.current
+          @context.equal?(Fiber.current)
         end
 
         def complete!(response = @response)
@@ -78,6 +78,22 @@ module HTTPX
           return unless current_context?
 
           super
+        end
+
+        def call
+          super
+
+          return unless other_contexts?
+
+          # @fiber-switch-guard
+          # other fibers with requests on this connection may have been woken up by the same IO event, so yield to
+          # them before this fiber waits on the socket again.
+          begin
+            sleep(0)
+          rescue IOError => e
+            # sockets closed by other fibers while yielding may raised here.
+            on_io_error(e)
+          end
         end
 
         def closed_for_select?
@@ -152,6 +168,12 @@ module HTTPX
           @pending.any? || @parser&.backlog? || @parser&.waiting_for_ping?
         end
 
+        # whether there are requests from other fibers (pending or inflight) in the connection.
+        def other_contexts?
+          @pending.any? { |req| !req.current_context? } ||
+            (@parser.respond_to?(:other_contexts?) && @parser.other_contexts?)
+        end
+
         protected :no_requests_to_handle?, :backlog?
       end
 
@@ -173,12 +195,20 @@ module HTTPX
         def no_requests_to_handle?
           @requests.none?(&:current_context?)
         end
+
+        def other_contexts?
+          @requests.any? { |req| !req.current_context? }
+        end
       end
 
       module HTTP2Methods
         def initialize(*)
           super
           @contexts = Hash.new { |hs, k| hs[k] = Set.new }
+        end
+
+        def other_contexts?
+          @contexts.each_key.any? { |context| !context.equal?(Fiber.current) }
         end
 
         def interests

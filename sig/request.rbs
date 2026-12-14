@@ -7,6 +7,7 @@ module HTTPX
     METHODS: Array[Symbol]
     USER_AGENT: String
     ALLOWED_URI_SCHEMES: Array[String]
+    IDEMPOTENT_METHODS: Array[String]
 
     attr_reader verb: verb
     attr_reader uri: http_uri
@@ -39,6 +40,8 @@ module HTTPX
     def complete!: (?response response) -> bool
 
     def started?: () -> bool
+
+    def idempotent?: () -> bool
 
     def ping?: () -> bool
 

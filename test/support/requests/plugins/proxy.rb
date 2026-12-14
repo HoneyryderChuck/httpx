@@ -314,6 +314,26 @@ module Requests
           end
         end
 
+        define_method(:"test_plugin_#{proxy_scheme}_persistent_slow_handshake") do
+          start_test_servlet(KeepAliveServer, tls: tls?) do |origin_server|
+            start_test_servlet(Object.const_get(server_class), reply_delay: 0.2) do |proxy_server|
+              session = HTTPX.plugin(SessionWithPool)
+                             .plugin(:proxy)
+                             .plugin(ProxyResponseDetector)
+                             .plugin(:persistent)
+                             .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+                             .with_proxy(uri: "#{proxy_scheme}://127.0.0.1:#{proxy_server.port}")
+              begin
+                response = session.get("#{origin_server.origin}/")
+                verify_status(response, 200)
+                assert response.proxied?
+              ensure
+                session.close
+              end
+            end
+          end
+        end unless proxy_scheme == "http"
+
         define_method(:"test_#{proxy_scheme}_proxy_connecting_when_sibling_already_connected") do
           start_test_servlet(Object.const_get(server_class)) do |proxy_server|
             session = HTTPX.plugin(SessionWithPool)

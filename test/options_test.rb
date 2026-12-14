@@ -235,4 +235,11 @@ class OptionsTest < Minitest::Test
     assert opts.resolver_options_match?(Options.new(origin: "http://example2.com"))
     assert !opts.resolver_options_match?(Options.new(resolver_options: { cache: false }))
   end
+
+  def test_plugin_cache_options_validate_ttl
+    assert HTTPX.plugin(:cache).class.default_options.cache_ttl == Float::INFINITY
+    assert HTTPX.plugin(:cache, cache_ttl: 0).class.default_options.cache_ttl.zero?
+    assert_raises(TypeError) { HTTPX.plugin(:cache, cache_ttl: -1) }
+    assert_raises(TypeError) { HTTPX.plugin(:cache, cache_ttl: "1") }
+  end
 end

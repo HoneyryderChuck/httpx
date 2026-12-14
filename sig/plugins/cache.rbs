@@ -20,7 +20,7 @@ module HTTPX
 
         def response_cache_store: () -> Store
 
-        def ttl: () -> Float
+        def cache_ttl: () -> Float
       end
 
       module InstanceMethods

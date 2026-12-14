@@ -230,7 +230,7 @@ module Requests
       end unless RUBY_ENGINE == "jruby"
 
       def test_persistent_http2_raise_goaway_if_no_stream_handled
-        return unless tls?
+        return unless tls? # the test server does not support pipelining
 
         start_test_servlet(CloseAfterXRequests, requests_to_process: 0) do |server|
           HTTPX.plugin(SessionWithPool).plugin(:persistent).with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE }).wrap do |http|
@@ -241,8 +241,8 @@ module Requests
               verify_error_response(response, HTTPX::Connection::HTTP2::GoawayError)
             end
             connection_count = http.connection_count
-            # the test server does not support pipelining
-            assert connection_count == 2, "expected to have 2 connections, instead have #{connection_count}"
+            # each attempt (1 + 1 retry) resends unprocessed requests once on a new connection.
+            assert connection_count == 4, "expected to have 4 connections, instead have #{connection_count}"
           end
         end
       end

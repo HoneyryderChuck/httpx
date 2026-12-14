@@ -18,10 +18,14 @@ module HTTPX
 
         def closed_for_select?: () -> bool
 
+        def call: () -> void
+
         def send: (request request) -> void
 
         # protected
         def backlog?: () -> boolish
+
+        def other_contexts?: () -> boolish
 
         private
 
@@ -32,12 +36,16 @@ module HTTPX
         def interests: () -> io_interests?
 
         def backlog?: () -> bool
+
+        def other_contexts?: () -> boolish
       end
 
       module HTTP2Methods
         @contexts: Hash[Fiber, Set[Request]]
 
         def backlog?: () -> bool
+
+        def other_contexts?: () -> boolish
 
         private
 

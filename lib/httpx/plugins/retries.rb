@@ -14,9 +14,6 @@ module HTTPX
     #
     module Retries
       MAX_RETRIES = 3
-      # TODO: pass max_retries in a configure/load block
-
-      IDEMPOTENT_METHODS = %w[GET OPTIONS HEAD PUT DELETE].freeze
 
       # subset of retryable errors which are safe to retry when reconnecting
       RECONNECTABLE_ERRORS = [
@@ -276,10 +273,6 @@ module HTTPX
           super
           @retries = @options.max_retries
           @partial_response = nil
-        end
-
-        def idempotent?
-          IDEMPOTENT_METHODS.include?(@verb)
         end
 
         def response=(response)

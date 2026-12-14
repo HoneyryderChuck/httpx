@@ -70,7 +70,7 @@ module HTTPX
           case error
           when Connection::HTTP2::GoawayError
             # recurring GOAWAY which never accepts streams should escalate error
-            !error.unrecoverable?
+            !error.unrecoverable? && !error.no_stream_processed?
           when *SAFE_REONNECTABLE_ERRORS
             true
           else
