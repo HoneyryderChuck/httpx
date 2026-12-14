@@ -53,7 +53,7 @@ module Requests
       end
 
       def test_plugin_cache_ttl
-        cache_client = new_cache_client(ttl: 2)
+        cache_client = new_cache_client(cache_ttl: 2)
         uri = build_uri("/get")
 
         original = cache_client.get(uri)
@@ -74,7 +74,7 @@ module Requests
       end
 
       def test_plugin_cache_ttl_zero
-        zero_ttl_client = new_cache_client(ttl: 0)
+        zero_ttl_client = new_cache_client(cache_ttl: 0)
         zero_ttl_response = zero_ttl_client.get(build_uri("/get"))
         verify_status(zero_ttl_response, 200)
         assert !zero_ttl_response.cached?
@@ -83,10 +83,10 @@ module Requests
       def test_plugin_cache_ttl_zero_skips_cached_responses
         uri = build_uri("/get")
         store = HTTPX::Plugins::Cache::Store.new
-        cache_client = new_cache_client(ttl: 2).with(response_cache_store: store)
+        cache_client = new_cache_client(cache_ttl: 2).with(response_cache_store: store)
         verify_status(cache_client.get(uri), 200)
 
-        zero_ttl_response = cache_client.with(ttl: 0).get(uri)
+        zero_ttl_response = cache_client.with(cache_ttl: 0).get(uri)
         verify_status(zero_ttl_response, 200)
         assert !zero_ttl_response.cached?
       ensure
@@ -96,7 +96,7 @@ module Requests
       def test_plugin_cache_error_response
         unavailable_host = URI(origin("localhost"))
         unavailable_host.port = next_available_port
-        client = new_cache_client(ttl: 2)
+        client = new_cache_client(cache_ttl: 2)
         request = client.build_request("GET", unavailable_host.to_s)
         response = client.request(request)
 
@@ -106,10 +106,10 @@ module Requests
 
       private
 
-      def new_cache_client(ttl:)
+      def new_cache_client(cache_ttl:)
         HTTPX.plugin(
           :cache,
-          ttl: ttl,
+          cache_ttl: cache_ttl,
           cache_key: ->(req) { req.uri.to_s },
           cacheable_request: ->(_) { true },
           cacheable_response: ->(_, res) { res.status == 200 },

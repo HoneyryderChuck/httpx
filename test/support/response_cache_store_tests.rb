@@ -119,7 +119,7 @@ module ResponseCacheStoreTests
     # default ttl is infinite
     assert store.get(request)
 
-    ttl_session = response_cache_session.with(ttl: 2)
+    ttl_session = response_cache_session.with(cache_ttl: 2)
 
     request = ttl_session.build_request("GET", "http://store-ttl-2/")
     cached_response(request, extra_headers: { "cache-control" => "max-age=60" })
@@ -144,7 +144,7 @@ module ResponseCacheStoreTests
   end
 
   def test_store_ttl_zero
-    ttl_session = response_cache_session.with(ttl: 0)
+    ttl_session = response_cache_session.with(cache_ttl: 0)
 
     request = ttl_session.build_request("GET", "http://store-ttl-0/")
     cached_response(request, extra_headers: { "cache-control" => "max-age=60" })

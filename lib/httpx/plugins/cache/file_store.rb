@@ -29,7 +29,7 @@ module HTTPX::Plugins
 
         return unless File.exist?(path)
 
-        if expired?(path, request.options.ttl)
+        if expired?(path, request.options.cache_ttl)
           evict(path)
           return
         end

@@ -237,9 +237,9 @@ class OptionsTest < Minitest::Test
   end
 
   def test_plugin_cache_options_validate_ttl
-    assert HTTPX.plugin(:cache).class.default_options.ttl == Float::INFINITY
-    assert HTTPX.plugin(:cache, ttl: 0).class.default_options.ttl.zero?
-    assert_raises(TypeError) { HTTPX.plugin(:cache, ttl: -1) }
-    assert_raises(TypeError) { HTTPX.plugin(:cache, ttl: "1") }
+    assert HTTPX.plugin(:cache).class.default_options.cache_ttl == Float::INFINITY
+    assert HTTPX.plugin(:cache, cache_ttl: 0).class.default_options.cache_ttl.zero?
+    assert_raises(TypeError) { HTTPX.plugin(:cache, cache_ttl: -1) }
+    assert_raises(TypeError) { HTTPX.plugin(:cache, cache_ttl: "1") }
   end
 end

@@ -21,7 +21,7 @@ module HTTPX::Plugins
 
           next unless response
 
-          if expired?(stored_at, request.options.ttl)
+          if expired?(stored_at, request.options.cache_ttl)
             @store.delete(key)
             next
           end
