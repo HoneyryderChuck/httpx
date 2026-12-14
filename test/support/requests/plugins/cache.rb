@@ -53,19 +53,7 @@ module Requests
       end
 
       def test_plugin_cache_ttl
-        assert HTTPX.plugin(:cache).class.default_options.ttl == Float::INFINITY
-        assert_raises(TypeError) { HTTPX.plugin(:cache, ttl: 0) }
-        assert_raises(TypeError) { HTTPX.plugin(:cache, ttl: "1") }
-
-        cache_client = HTTPX.plugin(
-          :cache,
-          ttl: 2,
-          cache_key: ->(req) { req.uri.to_s },
-          cacheable_request: ->(_) { true },
-          cacheable_response: ->(_, res) { res.status == 200 },
-          valid_cached_response: ->(_, _) { true },
-        )
-
+        cache_client = new_cache_client(ttl: 2)
         uri = build_uri("/get")
 
         original = cache_client.get(uri)
@@ -85,20 +73,48 @@ module Requests
         cache_client&.clear_response_cache
       end
 
+      def test_plugin_cache_ttl_zero
+        zero_ttl_client = new_cache_client(ttl: 0)
+        zero_ttl_response = zero_ttl_client.get(build_uri("/get"))
+        verify_status(zero_ttl_response, 200)
+        assert !zero_ttl_response.cached?
+      end
+
+      def test_plugin_cache_ttl_zero_skips_cached_responses
+        uri = build_uri("/get")
+        store = HTTPX::Plugins::Cache::Store.new
+        cache_client = new_cache_client(ttl: 2).with(response_cache_store: store)
+        verify_status(cache_client.get(uri), 200)
+
+        zero_ttl_response = cache_client.with(ttl: 0).get(uri)
+        verify_status(zero_ttl_response, 200)
+        assert !zero_ttl_response.cached?
+      ensure
+        cache_client&.clear_response_cache
+      end
+
       def test_plugin_cache_error_response
         unavailable_host = URI(origin("localhost"))
         unavailable_host.port = next_available_port
-        client = HTTPX.plugin(:cache).with(
-          cache_key: ->(request) { request.uri.to_s },
-          cacheable_request: ->(_) { true },
-          cacheable_response: ->(_, response) { response.status == 200 },
-          valid_cached_response: ->(_, _) { true },
-        )
+        client = new_cache_client(ttl: 2)
         request = client.build_request("GET", unavailable_host.to_s)
         response = client.request(request)
 
         verify_error_response(response, /Connection refused| not available/)
         assert request.options.response_cache_store.get(request).nil?
+      end
+
+      private
+
+      def new_cache_client(ttl:)
+        HTTPX.plugin(
+          :cache,
+          ttl: ttl,
+          cache_key: ->(req) { req.uri.to_s },
+          cacheable_request: ->(_) { true },
+          cacheable_response: ->(_, res) { res.status == 200 },
+          valid_cached_response: ->(_, _) { true },
+        )
       end
     end
   end

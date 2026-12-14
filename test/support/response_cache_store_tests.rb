@@ -143,6 +143,19 @@ module ResponseCacheStoreTests
     assert store.get(request).nil?
   end
 
+  def test_store_ttl_zero
+    ttl_session = response_cache_session.with(ttl: 0)
+
+    request = ttl_session.build_request("GET", "http://store-ttl-0/")
+    cached_response(request, extra_headers: { "cache-control" => "max-age=60" })
+
+    # a ttl of 0 means entries are always expired
+    assert store.get(request).nil?
+    prepare(request)
+    assert request.response.nil?
+    assert request.cached_response.nil?
+  end
+
   def test_prepare_vary
     request = make_request("GET", "http://prepare-vary/", headers: { "accept" => "text/plain" })
     response = cached_response(request, extra_headers: { "vary" => "Accept" })

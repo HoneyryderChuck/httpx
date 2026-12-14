@@ -36,7 +36,7 @@ module HTTPX
       #                          cache), can be set to <tt>:file_store</tt> (file system cache store) as well, or any object which
       #                          abides by the Cache Store Interface
       # :ttl :: number of seconds a cached response is considered fresh (since it was stored); defaults to  <tt>Float::INFINITY</tt>
-      #         (cached responses never expire).
+      #         (cached responses never expire). A +:ttl+ of 0 bypasses the cache.
       #
       # The Cache Store Interface requires implementation of the following methods:
       #
@@ -75,7 +75,7 @@ module HTTPX
         end
 
         def option_ttl(value)
-          raise TypeError, "`:ttl` must be a positive number" unless value.is_a?(Numeric) && value.positive?
+          raise TypeError, "`:ttl` must be a non-negative number" unless value.is_a?(Numeric) && !value.negative?
 
           Float(value)
         end
@@ -100,7 +100,7 @@ module HTTPX
 
         def build_request(*)
           request = super
-          return request unless cacheable_request?(request)
+          return request unless request.options.ttl.positive? && cacheable_request?(request)
 
           prepare_cache(request)
 
@@ -120,7 +120,7 @@ module HTTPX
 
           return response unless response.is_a?(Response)
 
-          if cacheable_request?(request) && cacheable_response?(request, response) && !response.cached?
+          if !response.cached? && request.options.ttl.positive? && cacheable_request?(request) && cacheable_response?(request, response)
             log { "caching response for #{request.uri}..." }
             request.options.response_cache_store.set(request, response)
           end
