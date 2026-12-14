@@ -165,8 +165,48 @@ class HTTPSTest < Minitest::Test
           verify_error_response(response, HTTPX::Connection::HTTP2::GoawayError)
         end
         connection_count = http.connection_count
-        # the test server does not support pipelining
-        assert connection_count == 1, "expected to have 1 connection, instead have #{connection_count}"
+        # unprocessed requests are resent once on a new connection, before raising.
+        assert connection_count == 2, "expected to have 2 connections, instead have #{connection_count}"
+      end
+    end
+  end
+
+  def test_http2_on_goaway_retry_with_no_stream_processed
+    start_test_servlet(RefuseAllStreamsServer) do |server|
+      HTTPX.with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE }).wrap do |http|
+        uri = "#{server.origin}/"
+        responses = http.get(uri, uri, uri)
+        responses.each do |response|
+          verify_status(response, 200)
+        end
+        # the POST was not processed by the peer, so it's safe to resend.
+        response = http.post(uri, body: "data")
+        verify_status(response, 200)
+        assert server.connections == 2, "expected 2 connections, instead got #{server.connections}"
+      end
+    end
+  end
+
+  def test_http2_on_goaway_retry_once_with_no_stream_processed_else_escalate
+    start_test_servlet(RefuseAllStreamsServer, refusals: 2) do |server|
+      HTTPX.with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE }).wrap do |http|
+        uri = "#{server.origin}/"
+        response = http.get(uri)
+        verify_error_response(response, HTTPX::Connection::HTTP2::GoawayError)
+        assert server.connections == 2, "expected 2 connections, instead got #{server.connections}"
+      end
+    end
+  end
+
+  def test_http2_on_goaway_do_not_retry_first_stream_with_error_and_no_stream_processed
+    start_test_servlet(RefuseAllStreamsServer, error: :enhance_your_calm) do |server|
+      HTTPX.with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE }).wrap do |http|
+        uri = "#{server.origin}/"
+        responses = http.get(uri, uri, uri)
+        verify_error_response(responses[0], HTTPX::Connection::HTTP2::GoawayError)
+        verify_status(responses[1], 200)
+        verify_status(responses[2], 200)
+        assert server.connections == 2, "expected 2 connections, instead got #{server.connections}"
       end
     end
   end

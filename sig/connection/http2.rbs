@@ -21,6 +21,7 @@ module HTTPX
     @handshake_completed: bool
     @wait_for_handshake: bool
     @last_error: GoawayError?
+    @exhausted_error: GoawayError?
 
     def interests: () -> io_interests?
 
@@ -37,6 +38,8 @@ module HTTPX
     def consume: () -> void
 
     def handle_error: (StandardError ex, ?Request? request) -> void
+
+    def refused_first_stream?: (StandardError ex, ::HTTP2::Stream stream) -> bool
 
     def ping: () -> void
 
@@ -125,10 +128,17 @@ module HTTPX
 
       @code: Symbol
       @last_stream_id: Integer
+      @unrecoverable: bool
 
       def initialize: (Symbol code, Integer last_stream_id) -> void
 
+      def mark_as_unrecoverable!: () -> void
+
       def last_stream_id: () -> Numeric
+
+      def error?: () -> bool
+
+      def no_stream_processed?: () -> bool
 
       def unrecoverable?: () -> bool
     end

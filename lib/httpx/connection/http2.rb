@@ -28,7 +28,13 @@ module HTTPX
       def initialize(code, last_stream_id)
         @code = code
         @last_stream_id = last_stream_id
+        @unrecoverable = false
         super(0, code)
+      end
+
+      # after unprocessed streams were already resent once, this makes it unrecoverable.
+      def mark_as_unrecoverable!
+        @unrecoverable = true
       end
 
       def last_stream_id
@@ -37,8 +43,19 @@ module HTTPX
         @last_stream_id
       end
 
+      # whether the GOAWAY carries an error code.
+      def error?
+        @code != :no_error
+      end
+
+      # whether the peer processed none of the streams.
+      def no_stream_processed?
+        @last_stream_id.zero?
+      end
+
+      # whether streams not covered by the GOAWAY can't be resent on a new connection.
       def unrecoverable?
-        @last_stream_id.zero? || UNRECOVERABLE_ERRORS.include?(@code)
+        @unrecoverable || UNRECOVERABLE_ERRORS.include?(@code)
       end
     end
 
@@ -51,7 +68,7 @@ module HTTPX
     attr_reader :streams, :pending
 
     def initialize(buffer, pending, options)
-      @callbacks = @last_error = nil
+      @callbacks = @last_error = @exhausted_error = nil
       @options = options
       @settings = @options.http2_settings
       @pending = pending
@@ -141,15 +158,16 @@ module HTTPX
             if ex.is_a?(GoawayError) && !ex.unrecoverable? &&
                # at this point, if the last stream is still inflight, it won't be anymore.
                @streams.none? { |_, stream| ex.last_stream_id == stream.id }
-              inflight_unprocessed_requests = @streams.filter_map do |req, _|
-                req.transition(:idle)
-                req
-              end
+              inflight_unprocessed_requests, inflight_unsafe_requests = @streams.keys.partition(&:idempotent?)
               @streams.clear
+
+              inflight_unsafe_requests.each { |req| emit(:error, req, ex) }
+              inflight_unprocessed_requests.each { |req| req.transition(:idle) }
 
               # only signal exhaustion when inflight requests had to be moved back.
               unless inflight_unprocessed_requests.empty?
                 @pending.unshift(*inflight_unprocessed_requests)
+                @exhausted_error = ex
                 emit(:exhausted, ex)
               end
             else
@@ -250,6 +268,8 @@ module HTTPX
           ex = @last_error || ex
         end
       when GoawayError
+        # requests were moved back due to this error, so stop resending them.
+        ex.mark_as_unrecoverable! if ex.equal?(@exhausted_error)
         last_stream_id = ex.last_stream_id
       end
 
@@ -264,7 +284,7 @@ module HTTPX
 
         next(true) if request && request == req
 
-        if stream.id > last_stream_id
+        if stream.id > last_stream_id && !refused_first_stream?(ex, stream)
           req.transition(:idle)
           # unprocessed request
           inflight_unprocessed_requests << req
@@ -288,7 +308,10 @@ module HTTPX
 
       if ex.is_a?(GoawayError) && !ex.unrecoverable?
         # resend unprocessed requests on a different connection
-        emit(:exhausted, ex) if @pending.any?
+        if @pending.any?
+          @exhausted_error = ex
+          emit(:exhausted, ex)
+        end
         return
       end
 
@@ -297,6 +320,12 @@ module HTTPX
 
         emit(:error, req, ex)
       end
+    end
+
+    # whether +stream+ is the first one of the connection, and the GOAWAY which refused it carries an error code.
+    # such a stream is not resent.
+    def refused_first_stream?(ex, stream)
+      stream.id == 1 && ex.is_a?(GoawayError) && ex.error?
     end
 
     def ping

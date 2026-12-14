@@ -15,6 +15,8 @@ module HTTPX
 
     ALLOWED_URI_SCHEMES = %w[https http].freeze
 
+    IDEMPOTENT_METHODS = %w[GET OPTIONS HEAD PUT DELETE].freeze
+
     # the upcased string HTTP verb for this request.
     attr_reader :verb
 
@@ -137,6 +139,10 @@ module HTTPX
     # whether request has been buffered with a ping
     def ping?
       @ping
+    end
+
+    def idempotent?
+      IDEMPOTENT_METHODS.include?(@verb)
     end
 
     # marks the request as having been buffered with a ping
