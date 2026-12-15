@@ -25,6 +25,20 @@ module Requests
         end
       end
 
+      module TrackHedgeConnections
+        module InstanceMethods
+          def hedge_connections
+            @hedge_connections ||= []
+          end
+
+          def select_connection(connection, selector)
+            hedge_connections << connection if connection.is_hedge_connection && !hedge_connections.include?(connection)
+
+            super
+          end
+        end
+      end
+
       def test_hedging_multiple_connections
         uri = URI(build_uri("/get"))
         HTTPX.plugin(SessionWithPool)
@@ -150,6 +164,60 @@ module Requests
                    "next request should reuse the faster connection"
           end
         end
+      end
+
+      # the main request wins while the hedge is still in flight.
+      def test_hedging_persistent_main_wins_over_in_flight_hedge
+        http = HTTPX.plugin(SessionWithPool)
+                    .plugin(:persistent)
+                    .plugin(:hedging, hedge_after: 0.25)
+                    .plugin(TrackHedgeConnections)
+                    .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+
+        # opens the connection.
+        verify_status(http.get(build_uri("/get")), 200)
+
+        response, elapsed = timed do
+          http.get(build_uri("/delay/1"))
+        end
+
+        verify_status(response, 200)
+        assert elapsed < 5, "main request should have won before the in-flight hedge (took #{elapsed}s)"
+
+        assert http.hedge_connections.size == 1, "request should have been hedged once"
+        hedge_conn = http.hedge_connections.first
+        assert hedge_conn.state == :closed, "hedge connection should be closed (#{hedge_conn.state})"
+
+        # the session can still be used afterwards.
+        response = http.get(build_uri("/get"))
+        verify_status(response, 200)
+      ensure
+        http.close
+      end
+
+      def test_hedging_persistent_main_wins_over_connecting_hedge
+        http = HTTPX.plugin(SessionWithPool)
+                    .plugin(:persistent)
+                    .plugin(:hedging, hedge_after: 0.001)
+                    .plugin(TrackHedgeConnections)
+                    .with(ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+
+        # opens the connection.
+        verify_status(http.get(build_uri("/get")), 200)
+        http.hedge_connections.clear
+
+        response, elapsed = timed do
+          http.get(build_uri("/get"))
+        end
+
+        verify_status(response, 200)
+        assert elapsed < 5, "main request should have won before the connecting hedge (took #{elapsed}s)"
+
+        assert http.hedge_connections.size == 1, "request should have been hedged once"
+        hedge_conn = http.hedge_connections.first
+        assert hedge_conn.state == :closed, "hedge connection should be closed (#{hedge_conn.state})"
+      ensure
+        http.close
       end
 
       def test_hedging_error_does_not_win_over_in_flight_hedge

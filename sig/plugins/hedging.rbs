@@ -46,6 +46,8 @@ module HTTPX
 
         def match?: (http_uri uri, Options options) -> bool
 
+        def terminate: () -> void
+
         def try_yield_connection: [T] () { (connectionHedging) -> T } -> T
       end
     end
