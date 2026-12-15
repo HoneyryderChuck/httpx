@@ -23,7 +23,7 @@ class ProxyHTTPSSupportTest < Minitest::Test
       verify_error_response(res, "https: unsupported proxy protocol")
 
       error = assert_raises(HTTPX::Error) { HTTPX.plugin(:"proxy/https") }
-      assert error.message.include?("HTTPS proxies require an openssl gem version which supports IO-like objects")
+      assert error.message.start_with?("HTTPS proxies require openssl gem version ")
     end
   end
 

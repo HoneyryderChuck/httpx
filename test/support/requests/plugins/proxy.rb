@@ -36,7 +36,7 @@ module Requests
       end
 
       def test_plugin_http_https_proxy
-        skip "HTTPS proxies are not supported by this openssl version" unless HTTPX::SSL::IO_LIKE_SUPPORTED
+        skip "HTTPS proxies require openssl >= #{HTTPX::SSL::IO_LIKE_MIN_VERSION}" unless HTTPX::SSL::IO_LIKE_SUPPORTED
 
         HTTPX.plugin(SessionWithPool).plugin(ProxyResponseDetector).plugin(:proxy).with_proxy(uri: https_proxy).wrap do |session|
           uri = build_uri("/get")
