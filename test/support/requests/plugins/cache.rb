@@ -10,6 +10,7 @@ module Requests
         assert cache_client.class.default_options.response_cache_store.is_a?(HTTPX::Plugins::Cache::Store)
         cache_client = HTTPX.plugin(:cache, response_cache_store: :file_store)
         assert cache_client.class.default_options.response_cache_store.is_a?(HTTPX::Plugins::Cache::FileStore)
+        assert_raises(TypeError) { HTTPX.plugin(:cache, on_cache_hit: 1) }
       end
 
       def test_plugin_cache_cacheable_request_and_response
@@ -89,6 +90,23 @@ module Requests
         zero_ttl_response = cache_client.with(cache_ttl: 0).get(uri)
         verify_status(zero_ttl_response, 200)
         assert !zero_ttl_response.cached?
+      ensure
+        cache_client&.clear_response_cache
+      end
+
+      def test_plugin_cache_callbacks
+        events = []
+        cache_client = new_cache_client(cache_ttl: 2).with(
+          on_cache_hit: ->(_, res) { events << [:hit, res.cached?] },
+          on_cache_miss: ->(_) { events << [:miss] },
+          on_cache_set: ->(_, res) { events << [:set, res.cached?] },
+        )
+        uri = build_uri("/get")
+
+        verify_status(cache_client.get(uri), 200)
+        verify_status(cache_client.get(uri), 200)
+
+        assert events == [[:miss], [:set, false], [:hit, true]]
       ensure
         cache_client&.clear_response_cache
       end

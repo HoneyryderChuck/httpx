@@ -21,6 +21,12 @@ module HTTPX
         def response_cache_store: () -> Store
 
         def cache_ttl: () -> Float
+
+        def on_cache_hit: () -> (^(cacheRequest request, cacheResponse response) -> void)?
+
+        def on_cache_miss: () -> (^(cacheRequest request) -> void)?
+
+        def on_cache_set: () -> (^(cacheRequest request, cacheResponse response) -> void)?
       end
 
       module InstanceMethods
@@ -37,6 +43,14 @@ module HTTPX
         def prepare_cache: (cacheRequest request) -> void
 
         def retrieve_cached_response: (cacheRequest request) -> cacheResponse?
+
+        def resolve_cache_lookup: (cacheRequest request, cacheResponse response) -> void
+
+        def cache_hit: (cacheRequest request, cacheResponse response) -> void
+
+        def cache_miss: (cacheRequest request) -> void
+
+        def cache_set: (cacheRequest request, cacheResponse response) -> void
       end
 
       module RequestMethods

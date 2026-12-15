@@ -37,6 +37,9 @@ module HTTPX
       #                          abides by the Cache Store Interface
       # :cache_ttl :: number of seconds a cached response is considered fresh (since it was stored); defaults to  <tt>Float::INFINITY</tt>
       #               (cached responses never expire). A +:cache_ttl+ of 0 bypasses the cache.
+      # :on_cache_hit :: callable which receives a request and the cached response.
+      # :on_cache_miss :: callable which receives a cacheable request for which there is no usable cached response.
+      # :on_cache_set :: callable which receives a request and the freshly cached response.
       #
       # The Cache Store Interface requires implementation of the following methods:
       #
@@ -70,6 +73,24 @@ module HTTPX
 
         def option_valid_cached_response(v)
           raise TypeError, "`:valid_cached_response` must be a callable" unless v.respond_to?(:call)
+
+          v
+        end
+
+        def option_on_cache_hit(v)
+          raise TypeError, "`:on_cache_hit` must be a callable" unless v.respond_to?(:call)
+
+          v
+        end
+
+        def option_on_cache_miss(v)
+          raise TypeError, "`:on_cache_miss` must be a callable" unless v.respond_to?(:call)
+
+          v
+        end
+
+        def option_on_cache_set(v)
+          raise TypeError, "`:on_cache_set` must be a callable" unless v.respond_to?(:call)
 
           v
         end
@@ -118,7 +139,11 @@ module HTTPX
         def fetch_response(request, *)
           response = super
 
+          return unless response
+
           return response unless response.is_a?(Response)
+
+          resolve_cache_lookup(request, response)
 
           if !response.cached? &&
              request.options.cache_ttl.positive? &&
@@ -126,6 +151,7 @@ module HTTPX
              cacheable_response?(request, response)
             log { "caching response for #{request.uri}..." }
             request.options.response_cache_store.set(request, response)
+            cache_set(request, response)
           end
 
           response
@@ -157,7 +183,10 @@ module HTTPX
         def prepare_cache(request)
           cached_response = retrieve_cached_response(request)
 
-          return unless cached_response && valid_cached_response?(request, cached_response)
+          unless cached_response && valid_cached_response?(request, cached_response)
+            cache_miss(request)
+            return
+          end
 
           request.cached_response = nil
 
@@ -166,7 +195,23 @@ module HTTPX
           cached_response = cached_response.dup
           cached_response.mark_as_cached!
           request.response = cached_response
+          cache_hit(request, cached_response)
           request.emit_response(cached_response)
+        end
+
+        # called with the finished +response+ fetched for +request+, before it's considered for storage.
+        def resolve_cache_lookup(request, response); end
+
+        def cache_hit(request, response)
+          request.options.on_cache_hit&.call(request, response)
+        end
+
+        def cache_miss(request)
+          request.options.on_cache_miss&.call(request)
+        end
+
+        def cache_set(request, response)
+          request.options.on_cache_set&.call(request, response)
         end
 
         # calls the cache store to retrieve the cached response for +request+. Caches it
