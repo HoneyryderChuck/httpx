@@ -39,11 +39,6 @@ module HTTPX
             response.status != 206
         end
 
-        # whether the +response+
-        def not_modified?(response)
-          response.is_a?(Response) && response.status == 304
-        end
-
         def extra_options(options)
           options.merge(
             supported_vary_headers: SUPPORTED_VARY_HEADERS,
@@ -67,19 +62,30 @@ module HTTPX
       module InstanceMethods
         private
 
-        def fetch_response(request, *)
-          response = super
+        # resolves the cache lookup of a +request+ with a stale cached response: a "304 Not Modified" +response+
+        # is served from the cache (cache hit), anything else is a cache miss.
+        def resolve_cache_lookup(request, response)
+          super
 
-          return unless response
+          return unless request.cached_response
 
-          if ResponseCache.not_modified?(response)
+          if response.status == 304
             log { "returning cached response for #{request.uri}" }
 
             response.copy_from_cached!
-
+            request.cached_response = nil
+            cache_hit(request, response)
+          else
+            request.cached_response = nil
+            cache_miss(request)
           end
+        end
 
-          response
+        # defer on cache miss callback until +request+ HTTP cache revalidation happens.
+        def cache_miss(request)
+          return if request.cached_response
+
+          super
         end
 
         # will either assign a still-fresh cached response to +request+, or set up its HTTP
@@ -91,7 +97,7 @@ module HTTPX
 
           cached_response = retrieve_cached_response(request)
 
-          return unless cached_response && match_by_vary?(request, cached_response)
+          return unless cached_response && revalidatable?(request, cached_response)
 
           if !request.headers.key?("if-modified-since") && (last_modified = cached_response.headers["last-modified"])
             request.headers.add("if-modified-since", last_modified)
@@ -118,6 +124,12 @@ module HTTPX
         # +cached_response+ is still valid if it's still fresh
         def valid_cached_response?(request, cached_response)
           cached_response.fresh? || super
+        end
+
+        # whether +cached_response+ can be revalidated by sending +request+ as a conditional request.
+        def revalidatable?(request, cached_response)
+          match_by_vary?(request, cached_response) &&
+            (cached_response.headers.key?("last-modified") || cached_response.headers.key?("etag"))
         end
 
         # whether the +cached_response+ complies with the directives set by the +request+ "vary" header

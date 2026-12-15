@@ -47,6 +47,50 @@ module Requests
         assert original.body == cached.body
       end
 
+      def test_plugin_response_cache_callbacks
+        events = []
+        cache_client = HTTPX.plugin(:response_cache).with(
+          on_cache_hit: ->(_, res) { events << [:hit, res.status] },
+          on_cache_miss: ->(_) { events << [:miss] },
+          on_cache_set: ->(_, res) { events << [:set, res.status] },
+        )
+        uri = build_uri("/cache")
+
+        # nothing cached, so cache now
+        verify_status(cache_client.get(uri), 200)
+        assert events == [[:miss], [:set, 200]]
+
+        # stale, revalidated with a "304 Not Modified", served from the cache
+        events.clear
+        cached = cache_client.get(uri)
+        verify_status(cached, 304)
+        assert events == [[:hit, 304]]
+      ensure
+        cache_client&.clear_response_cache
+      end
+
+      def test_plugin_response_cache_callbacks_fresh
+        events = []
+        cache_client = HTTPX.plugin(SessionWithPool).plugin(:response_cache).with(
+          on_cache_hit: ->(_, res) { events << [:hit, res.cached?] },
+          on_cache_miss: ->(_) { events << [:miss] },
+          on_cache_set: ->(_, res) { events << [:set, res.cached?] },
+        )
+        uri = build_uri("/cache/2")
+
+        verify_status(cache_client.get(uri), 200)
+        verify_status(cache_client.get(uri), 200)
+        assert events == [[:miss], [:set, false], [:hit, true]]
+
+        # expired: revalidated, and the server sends a fresh response
+        events.clear
+        sleep(2)
+        verify_status(cache_client.get(uri), 200)
+        assert events == [[:miss], [:set, false]]
+      ensure
+        cache_client&.clear_response_cache
+      end
+
       def test_plugin_response_cache_do_not_cache_on_error_status
         cache_client = HTTPX.plugin(SessionWithPool).plugin(:response_cache)
 
