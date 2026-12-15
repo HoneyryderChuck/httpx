@@ -552,6 +552,8 @@ module HTTPX
     end
 
     def on_stream_refuse(stream, request, error)
+      return unless @streams[request].equal?(stream)
+
       on_stream_close(stream, request, error)
       stream.close
     end
