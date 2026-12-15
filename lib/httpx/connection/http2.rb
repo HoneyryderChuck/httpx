@@ -198,6 +198,7 @@ module HTTPX
       !@max_requests.positive?
     end
 
+    # buffers and processes +data+ as HTTP/2 payload.
     def <<(data)
       @connection << data
 
@@ -403,7 +404,7 @@ module HTTPX
     public :reset
 
     def handle_stream(stream, request)
-      request.on(:refuse, &method(:on_stream_refuse).curry(3)[stream, request])
+      request.on(:refuse) { |*args| on_stream_refuse(stream, request, *args) }
       stream.on(:close, &method(:on_stream_close).curry(3)[stream, request])
       stream.on(:half_close) { on_stream_half_close(stream, request) }
       stream.on(:altsvc, &method(:on_altsvc).curry(2)[request.origin])
@@ -491,6 +492,8 @@ module HTTPX
     # HTTP/2 Callbacks
     ######
 
+    # triggered for a HEADERS frame received for +stream+ and its +request+. The header fields are store in +h+ as an array of
+    # field/value string tuples.
     def on_stream_headers(stream, request, h)
       response = request.response
 
@@ -534,6 +537,7 @@ module HTTPX
       response.merge_headers(h)
     end
 
+    # triggered for a DATA frame received for +stream+ and its +request+. Its payload is stored in +data+.
     def on_stream_data(stream, request, data)
       request.log(level: 1, color: :green) { "#{stream.id}: <- DATA: #{data.bytesize} bytes..." }
       request.log(level: 2, color: :green) { "#{stream.id}: <- #{log_redact_body(data.inspect)}" }
@@ -551,7 +555,10 @@ module HTTPX
       end
     end
 
-    def on_stream_refuse(stream, request, error)
+    # triggered for a +request+ receives a `:refuse` event (some plugins rely on this mechanism for client-driven stream
+    # cancellation). It resets/closes the +stream+, and handles it with +error+.
+    def on_stream_refuse(stream, request, error = :cancel)
+      # a request maybe be retried in the same connection and generate a second stream.
       return unless @streams[request].equal?(stream)
 
       on_stream_close(stream, request, error)
@@ -568,6 +575,9 @@ module HTTPX
       request.log(level: 2) { "#{stream.id}: waiting for response..." }
     end
 
+    # triggered for a RST_STREAM frame received for +stream+ and its +request+. +error+ stores the frame error code (as a Symbol, i.e.
+    # `:protocol_error`, `:refused_stream`, etc...), a Symbol internal error code (used by certain plugins which do stream
+    # cancellation) or nil (if the error code was `NO_ERROR`).
     def on_stream_close(stream, request, error)
       return if error == :stream_closed && !@streams.key?(request)
 
@@ -615,10 +625,12 @@ module HTTPX
       end
     end
 
+    # triggered when the HTTP/2 connection exposes +bytes+ to send to the peer.
     def on_frame(bytes)
       @buffer << bytes
     end
 
+    # triggered when the HTTP/2 connection terminated the initial handshake (happens when it receives the SETTINGS ACK frame).
     def on_settings(*)
       @handshake_completed = true
       emit(:current_timeout)
@@ -653,16 +665,19 @@ module HTTPX
       end
     end
 
+    # triggered when the HTTP/2 connection generates a +frame+ to send.
     def on_frame_sent(frame)
       log(level: 2) { "#{frame[:stream]}: frame was sent!" }
       log(level: 2, color: :blue) { "#{frame[:stream]}: #{frame_with_extra_info(frame)}" }
     end
 
+    # triggered when the HTTP/2 connection parse a +frame+ from the received bytes.
     def on_frame_received(frame)
       log(level: 2) { "#{frame[:stream]}: frame was received!" }
       log(level: 2, color: :magenta) { "#{frame[:stream]}: #{frame_with_extra_info(frame)}" }
     end
 
+    # returns a ready-to-print version of the HTTP/2 +frame+
     def frame_with_extra_info(frame)
       flags_bits = frame.fetch(:flags, 0)
       case frame[:type]
@@ -707,6 +722,7 @@ module HTTPX
       end.merge(connection_state: @connection.state)
     end
 
+    # triggered for an ALT_SVC frame received by the HTTP/2 connection, for a given +origin+ (also exposes the +frame+)
     def on_altsvc(origin, frame)
       log(level: 2) { "#{frame[:stream]}: altsvc frame was received" }
       log(level: 2) { "#{frame[:stream]}: #{log_redact_headers(frame.inspect)}" }
@@ -715,26 +731,32 @@ module HTTPX
       emit(:altsvc, origin, alt_origin, origin, params)
     end
 
+    # triggered for a PUSH_PROMISE frame received with a +stream+.
     def on_promise(stream)
       emit(:promise, @streams.key(stream.parent), stream)
     end
 
+    # triggered for a ORIGIN frame received with a +origin+.
+    # (https://httpwg.org/specs/rfc8336.html)
     def on_origin(origin)
       emit(:origin, origin)
     end
 
+    # triggered for a PING ack frame received (exposes the bytes in +ping+).
     def on_pong(ping)
       raise PingError unless @pings.delete(ping.to_s)
 
       emit(:pong)
     end
 
+    # handled an +error+ raised for +stream+ and +request+.
     def emit_stream_error(stream, request, error)
       teardown(request)
       stream.close
       emit(:error, request, error)
     end
 
+    # cleans up resources allocated for +request+ (if +request+ is `nil` it frees up all resources).
     def teardown(request = nil)
       if request
         if (stream = @streams.delete(request))

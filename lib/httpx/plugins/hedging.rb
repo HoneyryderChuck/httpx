@@ -212,6 +212,9 @@ module HTTPX
 
           return if response.equal?(@hedge_error)
 
+          # this request lost the race and was cancelled.
+          return if response.is_a?(ErrorResponse) && hedge_request.response&.finished?
+
           return super unless hedge_request &&
                               (
                                 hedge_request.response.nil? ||
@@ -226,7 +229,7 @@ module HTTPX
 
             # should cancel any pending HTTP/2 stream; there's no way to
             # cancel an HTTP/1 request, so that one will run to completion.
-            hedge_request.emit(:refuse)
+            hedge_request.emit(:refuse, :cancel)
           end
         ensure
           self.hedge_request = nil unless response.equal?(@hedge_error)
@@ -325,6 +328,13 @@ module HTTPX
 
         def diagnostics
           "#{super},hedge?:#{@is_hedge_connection},hedge-connection:#{@hedge_connection&.object_id.inspect}"
+        end
+
+        def terminate
+          # requests answered elsewhere while this connection was still connecting.
+          @pending.reject! { |request| request.response&.finished? }
+
+          super
         end
 
         def send(request)
