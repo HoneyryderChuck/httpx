@@ -29,6 +29,8 @@ module HTTPX
 
     def replayable?: () -> bool
 
+    def rewindable?: () -> bool
+
     private
 
     def self.initialize_body: (Hash[Symbol, untyped] params) -> body_encoder?

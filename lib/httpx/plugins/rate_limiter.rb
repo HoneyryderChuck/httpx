@@ -20,17 +20,46 @@ module HTTPX
         end
       end
 
+      # adds support for the following options:
+      #
+      # :max_retry_after :: maximum number of seconds the "retry-after" header may ask to wait for; when longer,
+      #                     the response is returned instead.
+      module OptionsMethods
+        private
+
+        def option_max_retry_after(value)
+          value = Float(value)
+          raise TypeError, "`:max_retry_after` must be positive" unless value.positive?
+
+          value
+        end
+      end
+
       module InstanceMethods
         private
 
-        def retryable_request?(request, response, options)
-          super ||
-            # only retry rate-limited requests which weren't fully buffered
-            (rate_limit_error?(response) && request.state != :done)
+        def retryable_response?(response, options)
+          return false if retry_after_exceeded?(response, options)
+
+          rate_limit_error?(response) || super
         end
 
-        def retryable_response?(response, options)
-          rate_limit_error?(response) || super
+        # whether the peer-sent "retry-after" from +response+ exceeds the maximum allowed.
+        def retry_after_exceeded?(response, options)
+          return false unless (max_retry_after = options.max_retry_after)
+
+          retry_after = response_retry_after(response)
+
+          !retry_after.nil? && retry_after > max_retry_after
+        end
+
+        # the "retry-after" header value from +response+, in seconds (invalid values are ignored).
+        def response_retry_after(response)
+          return unless response.is_a?(Response)
+
+          retry_after = response.headers["retry-after"]
+
+          retry_after && Utils.parse_retry_after(retry_after)
         end
 
         def rate_limit_error?(response)
@@ -45,14 +74,8 @@ module HTTPX
         # the minimum time that the user agent is asked to wait before issuing
         # the redirected request.
         #
-        def when_to_retry(_, response, options)
-          return super unless response.is_a?(Response)
-
-          retry_after = response.headers["retry-after"]
-
-          return super unless retry_after
-
-          Utils.parse_retry_after(retry_after)
+        def when_to_retry(_, response, *)
+          response_retry_after(response) || super
         end
       end
     end

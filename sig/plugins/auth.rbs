@@ -16,7 +16,7 @@ module HTTPX
       module InstanceMethods
         @auth_header_value: String?
         @auth_header_value_mtx: Thread::Mutex
-        @skip_auth_header_value: bool
+        @auth_header_regenerate: bool
         @auth_header_expires_at: interval?
 
         def authorization: (?string token, ?auth_header_type: string) ?{ (?requestAuth, ?bool) -> string } -> instance
@@ -31,19 +31,30 @@ module HTTPX
 
         def generate_auth_token: (requestAuth request, bool should_regenerate) -> String?
 
+        def skip_auth_header?: () -> bool
+
+        def fetch_auth_header_value: (requestAuth request) -> String?
+
         def try_invalidate_auth_header_value: () -> void
 
         def set_auth_header_expires_at: (requestAuth request) -> void
 
         def dynamic_auth_token?: (auth_header_value_type auth_header_value) -> boolish
+
+        def skip_auth_header_store: () -> Hash[sessionAuth, bool]
       end
 
       module RequestMethods
         attr_reader auth_token_value: String?
 
         @auth_header_value: String?
+        @auth_skipped: bool
 
         def authorized?: () -> bool
+
+        def auth_skipped?: () -> bool
+
+        def skip_auth!: () -> void
 
         def unauthorize!: () -> void
 
@@ -55,6 +66,8 @@ module HTTPX
           private
 
           def auth_error?: (response response, Options options) -> boolish
+
+          def request_not_fully_sent?: (Retries::retriesRequest request, Retries::retriesResponse response, Retries::retriesOptions options) -> bool
         end
       end
 

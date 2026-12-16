@@ -5,16 +5,18 @@ require "uri"
 require_relative "test"
 
 class OAuthProviderServer < TestServer
-  attr_reader :metadata
+  attr_reader :metadata, :token_requests, :metadata_requests
 
   class Token < WEBrick::HTTPServlet::AbstractServlet
     def initialize(_, options)
       @expires_in = options.fetch(:expires_in, 3600)
+      @token_requests = options.fetch(:token_requests)
       super
     end
 
     def do_POST(req, res) # rubocop:disable Naming/MethodName
       body = URI.decode_www_form(req.body).to_h
+      @token_requests << body
       user = pass = nil
 
       if req["authorization"]
@@ -31,6 +33,12 @@ class OAuthProviderServer < TestServer
       end
 
       res["content-type"] = "application/json"
+
+      unless user == "CLIENT_ID" && pass == "SECRET"
+        res.status = 401
+        res.body = JSON.dump({ "error" => "invalid_client" })
+        return
+      end
 
       token = +""
 
@@ -60,6 +68,8 @@ class OAuthProviderServer < TestServer
 
   def initialize(*args, **kwargs)
     super(*args)
+    @token_requests = []
+    @metadata_requests = 0
     @metadata = {
       "issuer" => origin,
       "authorization_endpoint" => "#{origin}/authorize",
@@ -77,10 +87,11 @@ class OAuthProviderServer < TestServer
     }
 
     mount_proc("/.well-known/oauth-authorization-server") do |_req, res|
+      @metadata_requests += 1
       res["Content-Type"] = "application/json"
       res.body = JSON.dump(metadata)
     end
-    mount("/token", Token, kwargs)
+    mount("/token", Token, kwargs.merge(token_requests: @token_requests))
 
     mount_proc "/client-credentials-authed" do |req, res|
       if (auth = req["authorization"]) &&

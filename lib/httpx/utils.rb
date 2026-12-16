@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "time"
+
 module HTTPX
   module Utils
     using URIExtensions
@@ -21,13 +23,19 @@ module HTTPX
 
     # The value of this field can be either an HTTP-date or a number of
     # seconds to delay after the response is received.
+    #
+    # returns +nil+ when it's neither, so that the caller can ignore it.
     def parse_retry_after(retry_after)
       # first: bet on it being an integer
-      Integer(retry_after)
-    rescue ArgumentError
+      seconds = Integer(retry_after, exception: false)
+
+      return seconds if seconds
+
       # Then it's a datetime
       time = Time.httpdate(retry_after)
       time - Time.now
+    rescue ArgumentError
+      nil
     end
 
     def get_filename(header, _prefix_regex = nil)

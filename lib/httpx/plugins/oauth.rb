@@ -44,11 +44,13 @@ module HTTPX
           audience: nil,
           token_endpoint: nil,
           grant_type: nil,
-          token_endpoint_auth_method: nil
+          token_endpoint_auth_method: nil,
+          token_expiry_leeway: 0
         )
           @issuer = URI(issuer)
           @client_id = client_id
           @client_secret = client_secret
+          @token_endpoint = nil
           @token_endpoint = URI(token_endpoint) if token_endpoint
           @scope = case scope
                    when String
@@ -59,10 +61,14 @@ module HTTPX
           @audience = audience
           @access_token = access_token
           @refresh_token = refresh_token
+          @token_endpoint_auth_method = nil
           @token_endpoint_auth_method = String(token_endpoint_auth_method) if token_endpoint_auth_method
           @grant_type = grant_type || (@refresh_token ? "refresh_token" : "client_credentials")
           @expires_at = nil
+          @token_expiry_leeway = Integer(token_expiry_leeway)
           @token_mon = Monitor.new
+
+          raise TypeError, ":token_expiry_leeway must not be negative" if @token_expiry_leeway.negative?
 
           unless @token_endpoint_auth_method.nil? || SUPPORTED_AUTH_METHODS.include?(@token_endpoint_auth_method)
             raise Error, "#{@token_endpoint_auth_method} is not a supported auth method"
@@ -114,10 +120,13 @@ module HTTPX
 
           headers = {} # : Hash[String ,String]
           form_post = {
-            "grant_type" => @grant_type,
-            "scope" => Array(@scope).join(" "),
+            "grant_type" => grant_type,
             "audience" => @audience,
           }.compact
+
+          # scope is optional.
+          scope = Array(@scope).join(" ")
+          form_post["scope"] = scope unless scope.empty?
 
           # auth
           case token_endpoint_auth_method
@@ -158,7 +167,8 @@ module HTTPX
           @token_mon.synchronize do
             @refresh_token = payload.fetch("refresh_token", @refresh_token)
             if (expires_in = payload["expires_in"])
-              @expires_at = Time.now.to_i + Integer(expires_in)
+              # the leeway retires the token ahead of its expiry.
+              @expires_at = Time.now.to_i + Integer(expires_in) - @token_expiry_leeway
             end
             @access_token = payload["access_token"]
           end
@@ -192,7 +202,7 @@ module HTTPX
 
         # uses +http+ to fetch for the oauth server metadata.
         def load(http)
-          return if @grant_type && @scope
+          return if @token_endpoint || (@grant_type && @scope)
 
           metadata = http.skip_auth_header { http.get("#{@issuer}/.well-known/oauth-authorization-server").raise_for_status.json }
 
@@ -294,7 +304,21 @@ module HTTPX
           end
         end
 
+        protected
+
+        def share_oauth_session(oauth_session)
+          @oauth_session = oauth_session
+        end
+
         private
+
+        # sessions branched from this one (via +with+) share its oauth session (and tokens),
+        # unless they're given different oauth options.
+        def branch(options, &blk)
+          super.tap do |session|
+            session.share_oauth_session(@oauth_session) if @oauth_session && options.oauth_options == @options.oauth_options
+          end
+        end
 
         def generate_auth_token(*)
           return super unless @oauth_session

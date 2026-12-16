@@ -38,6 +38,10 @@ module HTTPX
 
         def retryable_request?: (retriesRequest request, retriesResponse response, retriesOptions options) -> boolish
 
+        def replayable_request?: (retriesRequest request) -> bool
+
+        def request_not_fully_sent?: (retriesRequest request, retriesResponse response, retriesOptions options) -> bool
+
         def retryable_response?: (retriesResponse response, retriesOptions options) -> boolish
 
         def retryable_error?: (_Exception error, Options options) -> boolish

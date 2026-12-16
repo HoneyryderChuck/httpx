@@ -147,15 +147,16 @@ module HTTPX
 
           redirect_after = response.headers["retry-after"]
 
-          if redirect_after
-            # Servers send the "Retry-After" header field to indicate how long the
-            # user agent ought to wait before making a follow-up request.
-            # When sent with any 3xx (Redirection) response, Retry-After indicates
-            # the minimum time that the user agent is asked to wait before issuing
-            # the redirected request.
-            #
-            redirect_after = Utils.parse_retry_after(redirect_after)
+          # Servers send the "Retry-After" header field to indicate how long the
+          # user agent ought to wait before making a follow-up request.
+          # When sent with any 3xx (Redirection) response, Retry-After indicates
+          # the minimum time that the user agent is asked to wait before issuing
+          # the redirected request.
+          #
+          # invalid values are ignored.
+          redirect_after &&= Utils.parse_retry_after(redirect_after)
 
+          if redirect_after
             retry_start = Utils.now
             redirect_request.log { "redirecting after #{redirect_after} secs..." }
             selector.after(redirect_after) do
