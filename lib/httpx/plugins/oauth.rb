@@ -44,7 +44,8 @@ module HTTPX
           audience: nil,
           token_endpoint: nil,
           grant_type: nil,
-          token_endpoint_auth_method: nil
+          token_endpoint_auth_method: nil,
+          token_expiry_leeway: 0
         )
           @issuer = URI(issuer)
           @client_id = client_id
@@ -64,7 +65,10 @@ module HTTPX
           @token_endpoint_auth_method = String(token_endpoint_auth_method) if token_endpoint_auth_method
           @grant_type = grant_type || (@refresh_token ? "refresh_token" : "client_credentials")
           @expires_at = nil
+          @token_expiry_leeway = Integer(token_expiry_leeway)
           @token_mon = Monitor.new
+
+          raise TypeError, ":token_expiry_leeway must not be negative" if @token_expiry_leeway.negative?
 
           unless @token_endpoint_auth_method.nil? || SUPPORTED_AUTH_METHODS.include?(@token_endpoint_auth_method)
             raise Error, "#{@token_endpoint_auth_method} is not a supported auth method"
@@ -163,7 +167,8 @@ module HTTPX
           @token_mon.synchronize do
             @refresh_token = payload.fetch("refresh_token", @refresh_token)
             if (expires_in = payload["expires_in"])
-              @expires_at = Time.now.to_i + Integer(expires_in)
+              # the leeway retires the token ahead of its expiry.
+              @expires_at = Time.now.to_i + Integer(expires_in) - @token_expiry_leeway
             end
             @access_token = payload["access_token"]
           end

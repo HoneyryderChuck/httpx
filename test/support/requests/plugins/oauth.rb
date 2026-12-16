@@ -229,6 +229,46 @@ module Requests
         end
       end
 
+      def test_plugin_oauth_refresh_token_grant_type
+        with_oauth_metadata do |server|
+          session = HTTPX.plugin(
+            :oauth,
+            oauth_options: {
+              issuer: server.origin,
+              token_endpoint_auth_method: "client_secret_post",
+              client_id: "CLIENT_ID", client_secret: "SECRET",
+              grant_type: "client_credentials", refresh_token: "REFRESH_TOKEN", scope: "all"
+            }
+          )
+
+          # the refresh token is preferred, so its grant type is the one sent.
+          response = session.get(build_uri("/refresh-token-authed", server.origin))
+          verify_status(response, 200)
+          assert server.token_requests.first["grant_type"] == "refresh_token"
+        end
+      end
+
+      def test_plugin_oauth_token_expiry_leeway
+        with_oauth_metadata(expires_in: 3600) do |server|
+          oauth_options = { issuer: server.origin, client_id: "CLIENT_ID", client_secret: "SECRET", scope: "all" }
+
+          session = HTTPX.plugin(:oauth, oauth_options: oauth_options.merge(token_expiry_leeway: 60))
+          oauth_session = session.send(:oauth_session)
+          oauth_session.fetch_access_token(session)
+          assert_in_delta Time.now.to_i + 3600 - 60, oauth_session.expires_at, 1
+
+          # a leeway as long as the token lifetime retires it at once.
+          session = HTTPX.plugin(:oauth, oauth_options: oauth_options.merge(token_expiry_leeway: 3600))
+          oauth_session = session.send(:oauth_session)
+          oauth_session.fetch_access_token(session)
+          sleep(1)
+          assert oauth_session.access_token.nil?
+
+          assert_raises(TypeError) do
+            HTTPX.plugin(:oauth, oauth_options: oauth_options.merge(token_expiry_leeway: -1))
+          end
+        end
+      end
 
       def test_plugin_oauth_branch_shares_oauth_session
         with_oauth_metadata do |server|

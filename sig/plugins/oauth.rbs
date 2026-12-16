@@ -27,6 +27,7 @@ module HTTPX
         @scope: Array[String]?
         @audience: String?
         @token_endpoint_auth_method: String?
+        @token_expiry_leeway: Integer
 
         def initialize: (
           issuer: uri,
@@ -38,7 +39,8 @@ module HTTPX
           ?token_endpoint: String?,
           ?grant_type: String?,
           ?token_endpoint_auth_method: ::String,
-          ?audience: ::String
+          ?audience: ::String,
+          ?token_expiry_leeway: Integer
         ) -> void
 
         def token_endpoint: () -> uri
@@ -71,7 +73,8 @@ module HTTPX
           ?response_type: String?,
           ?grant_type: String?,
           ?token_endpoint_auth_method: ::String,
-          ?audience: ::String
+          ?audience: ::String,
+          ?token_expiry_leeway: Integer
         }?
       end
 
