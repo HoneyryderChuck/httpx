@@ -12,6 +12,11 @@ module HTTPX
     tls_options[:verify_hostname] = true if RUBY_ENGINE == "jruby" && JOpenSSL::VERSION < "0.15.4"
     TLS_OPTIONS = tls_options.freeze
 
+    # minimum openssl gem version where OpenSSL::SSL::SSLSocket accepts IO-like objects .
+    IO_LIKE_MIN_VERSION = "4.1.0"
+
+    IO_LIKE_SUPPORTED = OpenSSL::VERSION >= IO_LIKE_MIN_VERSION
+
     attr_writer :ssl_session
 
     def initialize(_, _, options)
@@ -40,6 +45,10 @@ module HTTPX
       end
 
       @verify_hostname = @ctx.verify_hostname
+    end
+
+    def ssl_socket
+      @io if @io.is_a?(OpenSSL::SSL::SSLSocket)
     end
 
     if OpenSSL::SSL::SSLContext.method_defined?(:session_new_cb=)
@@ -111,24 +120,7 @@ module HTTPX
         return unless @state == :connected
       end
 
-      # @type ivar @io: OpenSSL::SSL::SSLSocket
-
-      unless @io.is_a?(OpenSSL::SSL::SSLSocket)
-        if (hostname_is_ip = (@ip == @sni_hostname)) && @ctx.verify_hostname
-          # IPv6 address would be "[::1]", must turn to "0000:0000:0000:0000:0000:0000:0000:0001" for cert SAN check
-          @sni_hostname = @ip.to_string
-          # IP addresses in SNI is not valid per RFC 6066, section 3.
-          @ctx.verify_hostname = false
-        end
-
-        ssl = OpenSSL::SSL::SSLSocket.new(@io, @ctx)
-
-        ssl.hostname = @sni_hostname unless hostname_is_ip
-        ssl.session = @ssl_session unless ssl_session_expired?
-        ssl.sync_close = true
-
-        @io = ssl
-      end
+      @io = build_ssl_socket unless @io.is_a?(OpenSSL::SSL::SSLSocket)
       try_ssl_connect
     end
 
@@ -150,6 +142,22 @@ module HTTPX
     end
 
     private
+
+    def build_ssl_socket(socket = @io)
+      if (hostname_is_ip = (@ip == @sni_hostname)) && @ctx.verify_hostname
+        # IPv6 address would be "[::1]", must turn to "0000:0000:0000:0000:0000:0000:0000:0001" for cert SAN check
+        @sni_hostname = @ip.to_string
+        # IP addresses in SNI is not valid per RFC 6066, section 3.
+        @ctx.verify_hostname = false
+      end
+
+      io = OpenSSL::SSL::SSLSocket.new(socket, @ctx)
+
+      io.hostname = @sni_hostname unless hostname_is_ip
+      io.session = @ssl_session unless ssl_session_expired?
+      io.sync_close = true
+      io
+    end
 
     def transition(nextstate)
       case nextstate
