@@ -43,6 +43,48 @@ class HTTP1ConnectionTest < Minitest::Test
     assert paths(pending) == %w[/a /queued], "expected /a ahead of /queued (pending: #{paths(pending)})"
   end
 
+  def test_pipeline_waits_for_the_entire_request_body
+    buffer = Buffer.new(128)
+    parser = Connection::HTTP1.new(buffer, [], options)
+    upload = Request.new("PUT", "http://example.com/a", options, body: ["a" * 128, "tail"])
+    parser.send(upload)
+    parser.send(request("/b"))
+    parser.consume
+
+    assert upload.state == :body
+    assert !buffer.to_s.include?("GET /b")
+    buffer.clear
+    parser.consume
+    assert buffer.to_s.start_with?("tailGET /b")
+  end
+
+  def test_keep_alive_limit_allows_the_next_pending_request
+    parser = Connection::HTTP1.new(Buffer.new(16_384), [], Options.new(max_requests: 1))
+    assert parser.send(request("/a"))
+    assert !parser.send(request("/b"))
+    parser.consume
+    parser << "HTTP/1.1 200 OK\r\nConnection: keep-alive\r\nKeep-Alive: max=2\r\nContent-Length: 0\r\n\r\n"
+
+    assert paths(parser.requests) == %w[/b]
+    assert parser.pending.empty?
+  end
+
+  def test_persistent_pipeline_only_closes_at_the_socket_limit
+    buffer = Buffer.new(16_384)
+    parser = Connection::HTTP1.new(buffer, [], Options.new(max_requests: 3))
+    a, b, c = %w[/a /b /c].map { |path| request(path) }
+    [a, b, c].each { |req| req.persistent = true }
+    parser.send(a)
+    parser.consume
+    assert buffer.to_s.include?("Connection: keep-alive")
+
+    buffer.clear
+    parser.send(b)
+    parser.send(c)
+    parser.consume
+    assert buffer.to_s.scan(/^Connection: (\S+)/).flatten == %w[keep-alive close]
+  end
+
   private
 
   def reset_requests(*requests, pending: [])

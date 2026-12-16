@@ -292,6 +292,12 @@ module HTTPX
             extra_headers["proxy-connection"] = extra_headers.delete("connection") if extra_headers.key?("connection")
             extra_headers
           end
+
+          private
+
+          def fails_one?(ex)
+            super && (first_request = @requests.first) && first_request.verb != "CONNECT"
+          end
         end
 
         module ConnectRequestMethods

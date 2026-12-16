@@ -57,9 +57,12 @@ module HTTPX
     def reset_requests
       completed_idx = 0
       @requests.each_with_index do |request, idx|
-        if request.response
-          completed_idx = idx + 1
-          next
+        if (response = request.response)
+          if !@pipelining || response.finished?
+            completed_idx = idx + 1
+            next
+          end
+          response.body.close
         end
 
         request.transition(:idle)
@@ -102,19 +105,32 @@ module HTTPX
       end
 
       @requests << request
-      @pipelining = @max_concurrent_requests > 1 && @requests.size > 1
       emit(:request_accepted, request)
       true
     end
 
     def consume
-      requests_limit = [@max_requests, @requests.size].min
-      concurrent_requests_limit = [@max_concurrent_requests, requests_limit].min
+      concurrent_requests_limit = [@max_concurrent_requests, @max_requests].min
+      first_request = @requests.first
       @requests.each_with_index do |request, idx|
         break if idx >= concurrent_requests_limit
-        next unless request.can_buffer?
 
-        handle(request)
+        case request.state
+        when :done
+          # already sent
+          next
+        when :idle
+          # Only consecutive idempotent requests can share a pipeline.
+          break if idx.positive? && (!first_request.idempotent? || !request.idempotent?)
+
+          # signal an active pipeline
+          @pipelining = idx.positive?
+        end
+
+        handle(request) if request.can_buffer?
+
+        # only move on to the next one if current request fully buffered
+        break unless request.state == :done
       end
     end
 
@@ -173,25 +189,26 @@ module HTTPX
       response << chunk
     end
 
+    def dispatch(request)
+      @requests.shift
+      emit(:response, request, request.response)
+    end
+
     def on_complete
       request = @request
 
       return unless request
 
       request.log(level: 2) { "parsing complete" }
-      dispatch(request)
-    end
 
-    def dispatch(request)
       if request.expects?
         @parser.reset!
         return handle(request)
       end
 
       @request = nil
-      @requests.shift
       response = request.response #: Response
-      emit(:response, request, response)
+      dispatch(request)
 
       if @parser.upgrade?
         response << @parser.upgrade_data
@@ -222,17 +239,27 @@ module HTTPX
         # if the response does not contain a content-length header, the server closing the
         # connnection is the indicator of response consumed.
         # https://greenbytes.de/tech/webdav/rfc2616.html#rfc.section.4.4
-        catch(:called) { on_complete }
+        dispatch(@request)
+        catch(:called) { disable }
         return
       end
 
       if @pipelining
         catch(:called) { disable }
       else
+        fail_one_on_disconnected = fails_one?(ex)
+
         while (req = @requests.shift)
           next if request && request == req
 
           emit(:error, req, ex)
+
+          next unless fail_one_on_disconnected
+
+          # only fails the first request, allow the remainder of requests to open their own
+          # socket.
+          catch(:called) { disable }
+          return
         end
         while (req = @pending.shift)
           next if request && request == req
@@ -293,30 +320,17 @@ module HTTPX
       end
     end
 
+    def fails_one?(ex)
+      ex.is_a?(EOFError) || ex.is_a?(Errno::ECONNRESET)
+    end
+
     def disable
-      disable_pipelining
+      # server doesn't handle pipelining, and probably doesn't support keep-alive. Fallback to send only
+      # 1 keep alive request.
+      @max_concurrent_requests = 1
       reset
       emit(:reset)
       throw(:called)
-    end
-
-    def disable_pipelining
-      # do not disable pipelining if already set to 1 request at a time
-      return if @max_concurrent_requests == 1
-
-      @requests.each do |r|
-        r.transition(:idle) if r.response.nil?
-
-        # when we disable pipelining, we still want to try keep-alive.
-        # only when keep-alive with one request fails, do we fallback to
-        # connection: close.
-        r.headers["connection"] = "close" if @max_concurrent_requests == 1
-      end
-      # server doesn't handle pipelining, and probably
-      # doesn't support keep-alive. Fallback to send only
-      # 1 keep alive request.
-      @max_concurrent_requests = 1
-      @pipelining = false
     end
 
     def set_protocol_headers(request)

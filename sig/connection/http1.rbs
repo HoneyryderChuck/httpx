@@ -70,9 +70,9 @@ module HTTPX
 
     def manage_connection: (Request request, Response response) -> void
 
-    def disable: () -> void
+    def fails_one?: (Exception ex) -> boolish
 
-    def disable_pipelining: () -> void
+    def disable: () -> void
 
     def set_protocol_headers: (Request request) -> _Each[[String, String]]
 
