@@ -869,8 +869,6 @@ module HTTPX
         consume unless @state == :closed
       end
       parser.on(:reset) do
-        parser.reset_requests
-
         reset
 
         next unless @state == :closed

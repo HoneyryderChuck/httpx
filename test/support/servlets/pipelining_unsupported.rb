@@ -1,16 +1,17 @@
 # frozen_string_literal: true
 
-# HTTP/1.1 server which does not support pipelining: when several requests arrive at once, it answers the
-# first one and drops the connection. Requests sent one at a time are served in the same connection.
+# Read the first batch in full, send the scripted reply and close the socket.
+# Subsequent connections answer each request normally.
 class PipeliningUnsupportedServer
   RESPONSE = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\nOK"
 
-  # number of requests received in each read burst, per connection.
-  attr_reader :bursts
+  attr_reader :paths
 
-  def initialize
+  def initialize(batch_size, reply = RESPONSE)
     @server = TCPServer.new("127.0.0.1", 0)
-    @bursts = []
+    @batch_size = batch_size
+    @reply = reply
+    @paths = []
   end
 
   def origin
@@ -40,20 +41,17 @@ class PipeliningUnsupportedServer
   private
 
   def handle(sock)
-    bursts = []
-    @bursts << bursts
+    while (headers = sock.gets("\r\n\r\n"))
+      sock.read(headers[/^Content-Length: (\d+)/i, 1].to_i)
+      @paths << headers.split(" ", 3)[1]
+      next if @paths.size < @batch_size
 
-    loop do
-      data = sock.readpartial(16_384)
-      # give pipelined requests time to arrive.
-      data << sock.readpartial(16_384) while sock.wait_readable(0.1)
+      if @paths.size == @batch_size
+        sock.write(@reply)
+        return
+      end
 
-      count = data.scan(%r{^GET /}).size
-      bursts << count
       sock.write(RESPONSE)
-
-      # answer the first pipelined request only, and bail.
-      break if count > 1
     end
   end
 end
