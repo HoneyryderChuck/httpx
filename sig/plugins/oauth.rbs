@@ -84,6 +84,12 @@ module HTTPX
         def with_access_token: () -> instance
 
         def refresh_oauth_tokens!: () -> void
+
+        def share_oauth_session: (OAuthSession oauth_session) -> void
+
+        private
+
+        def branch: (Options options) ?{ (Session) -> void } -> Session
       end
 
       module OAuthRetries

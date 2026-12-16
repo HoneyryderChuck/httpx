@@ -299,7 +299,21 @@ module HTTPX
           end
         end
 
+        protected
+
+        def share_oauth_session(oauth_session)
+          @oauth_session = oauth_session
+        end
+
         private
+
+        # sessions branched from this one (via +with+) share its oauth session (and tokens),
+        # unless they're given different oauth options.
+        def branch(options, &blk)
+          super.tap do |session|
+            session.share_oauth_session(@oauth_session) if @oauth_session && options.oauth_options == @options.oauth_options
+          end
+        end
 
         def generate_auth_token(*)
           return super unless @oauth_session

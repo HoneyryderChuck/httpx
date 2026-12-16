@@ -229,6 +229,25 @@ module Requests
         end
       end
 
+
+      def test_plugin_oauth_branch_shares_oauth_session
+        with_oauth_metadata do |server|
+          oauth_options = { issuer: server.origin, client_id: "CLIENT_ID", client_secret: "SECRET", scope: "all" }
+          session = HTTPX.plugin(:oauth, oauth_options: oauth_options)
+          uri = build_uri("/client-credentials-authed", server.origin)
+
+          verify_status(session.get(uri), 200)
+
+          branched = session.with(timeout: { request_timeout: 5 })
+          assert branched.send(:oauth_session).equal?(session.send(:oauth_session))
+          verify_status(branched.get(uri), 200)
+          assert server.token_requests.size == 1, "expected 1 token request (was #{server.token_requests.size})"
+
+          other = session.with(oauth_options: oauth_options.merge(audience: "audience"))
+          assert !other.send(:oauth_session).equal?(session.send(:oauth_session))
+        end
+      end
+
       def test_plugin_oauth_skip_auth_header_is_local_to_the_caller
         with_oauth_metadata do |server|
           session = HTTPX.plugin(
