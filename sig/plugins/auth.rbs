@@ -55,6 +55,8 @@ module HTTPX
           private
 
           def auth_error?: (response response, Options options) -> boolish
+
+          def request_not_fully_sent?: (Retries::retriesRequest request, Retries::retriesResponse response, Retries::retriesOptions options) -> bool
         end
       end
 

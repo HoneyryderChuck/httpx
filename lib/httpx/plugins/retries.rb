@@ -191,8 +191,28 @@ module HTTPX
         end
 
         # returns whether +request+ can be retried.
-        def retryable_request?(request, _, options)
-          request.idempotent? || options.retry_change_requests
+        def retryable_request?(request, response, options)
+          # a request can be idempotent and have a body (ex. PUT), so this needs checking first.
+          # there's no point in retrying a request whose body can't be sent again.
+          return false unless replayable_request?(request)
+
+          request.idempotent? ||
+            (
+              options.retry_change_requests || request_not_fully_sent?(request, response, options)
+            )
+        end
+
+        # returns whether +request+ can be sent again as it was.
+        def replayable_request?(request)
+          !request.started? || request.body.rewindable?
+        end
+
+        # returns whether +request+ can't have been handled by the peer yet. it can be resent if so.
+        def request_not_fully_sent?(request, _response, _options)
+          # request didn't start being written.
+          request.state == :idle ||
+            # request partly written and body is fixed-size.
+            (request.state != :done && !request.body.unbounded_body?)
         end
 
         def retryable_response?(response, options)

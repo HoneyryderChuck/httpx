@@ -36,7 +36,7 @@ class PersistentTest < Minitest::Test
   end
 
   def test_persistent_retries_fully_written_change_request_when_opted_in
-    session = HTTPX.plugin(:persistent, retry_change_requests: true)
+    session = build_session(retry_change_requests: true)
     request = request_in_state("POST", :done, session)
     response = ErrorResponse.new(request, Errno::ECONNRESET.new)
 
@@ -46,11 +46,18 @@ class PersistentTest < Minitest::Test
   private
 
   def persistent_session
-    @persistent_session ||= HTTPX.plugin(:persistent)
+    @persistent_session ||= build_session
+  end
+
+  def build_session(**options)
+    HTTPX.plugin(:persistent, **options).tap do |session|
+      session.singleton_class.__send__(:public, :retryable_request?)
+    end
   end
 
   def retryable?(request, response, session = persistent_session)
-    session.__send__(:retryable_request?, request, response, request.options)
+    session.retryable_request?(request, response, request.options) &&
+      session.__send__(:retryable_response?, response, request.options)
   end
 
   def request_in_state(verb, state, session = persistent_session)

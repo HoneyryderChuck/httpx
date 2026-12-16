@@ -82,6 +82,14 @@ module HTTPX
       @body.replayable?
     end
 
+    # whether the body can be sent again from the start, after (part of) it was sent.
+    def rewindable?
+      return true if @body.nil?
+      return false if unbounded_body?
+
+      @body.replayable? || @body.respond_to?(:rewind)
+    end
+
     def close
       @body.close if @body.respond_to?(:close)
     end

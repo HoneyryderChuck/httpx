@@ -94,16 +94,6 @@ module HTTPX
           super
         end
 
-        def retryable_request?(request, response, *)
-          super || begin
-            return false unless response.is_a?(ErrorResponse)
-
-            reconnectable_error?(response.error) &&
-              # already buffered requests may have been handled by peer already
-              request.state != :done
-          end
-        end
-
         def retryable_error?(ex, options)
           super &&
             # under the persistent plugin rules, requests are only retried for connection related errors,

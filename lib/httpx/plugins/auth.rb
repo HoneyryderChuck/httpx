@@ -187,6 +187,14 @@ module HTTPX
             super || auth_error?(response, options)
           end
 
+          # a request rejected for its credentials was not handled by the peer, so safe to retry;
+          # unless its body is streamed and partly written.
+          def request_not_fully_sent?(request, response, options)
+            return super unless auth_error?(response, options)
+
+            request.state == :idle || !request.body.unbounded_body?
+          end
+
           def retryable_response?(response, options)
             auth_error?(response, options) || super
           end
