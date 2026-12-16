@@ -80,12 +80,14 @@ module HTTPX
           authorization(token, auth_header_type: "Bearer", &blk)
         end
 
-        # yields a block where authorization (if available) will be bypassed.
+        # yields a block where authorization (if available) will be bypassed for the requests sent from
+        # the calling thread (or fiber).
         def skip_auth_header
-          @skip_auth_header_value = true
+          previously_skipped = skip_auth_header_store.key?(self)
+          skip_auth_header_store[self] = true
           yield
         ensure
-          @skip_auth_header_value = false
+          skip_auth_header_store.delete(self) unless previously_skipped
         end
 
         # resets authorization information.
@@ -144,6 +146,10 @@ module HTTPX
 
         def dynamic_auth_token?(auth_header_value)
           auth_header_value&.respond_to?(:call)
+        end
+
+        def skip_auth_header_store
+          Thread.current[:httpx_skip_auth_header] ||= {}.compare_by_identity
         end
       end
 

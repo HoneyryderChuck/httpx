@@ -36,6 +36,8 @@ module HTTPX
         def set_auth_header_expires_at: (requestAuth request) -> void
 
         def dynamic_auth_token?: (auth_header_value_type auth_header_value) -> boolish
+
+        def skip_auth_header_store: () -> Hash[sessionAuth, bool]
       end
 
       module RequestMethods
