@@ -49,6 +49,7 @@ module HTTPX
           @issuer = URI(issuer)
           @client_id = client_id
           @client_secret = client_secret
+          @token_endpoint = nil
           @token_endpoint = URI(token_endpoint) if token_endpoint
           @scope = case scope
                    when String
@@ -59,6 +60,7 @@ module HTTPX
           @audience = audience
           @access_token = access_token
           @refresh_token = refresh_token
+          @token_endpoint_auth_method = nil
           @token_endpoint_auth_method = String(token_endpoint_auth_method) if token_endpoint_auth_method
           @grant_type = grant_type || (@refresh_token ? "refresh_token" : "client_credentials")
           @expires_at = nil
@@ -114,10 +116,13 @@ module HTTPX
 
           headers = {} # : Hash[String ,String]
           form_post = {
-            "grant_type" => @grant_type,
-            "scope" => Array(@scope).join(" "),
+            "grant_type" => grant_type,
             "audience" => @audience,
           }.compact
+
+          # scope is optional.
+          scope = Array(@scope).join(" ")
+          form_post["scope"] = scope unless scope.empty?
 
           # auth
           case token_endpoint_auth_method
@@ -192,7 +197,7 @@ module HTTPX
 
         # uses +http+ to fetch for the oauth server metadata.
         def load(http)
-          return if @grant_type && @scope
+          return if @token_endpoint || (@grant_type && @scope)
 
           metadata = http.skip_auth_header { http.get("#{@issuer}/.well-known/oauth-authorization-server").raise_for_status.json }
 

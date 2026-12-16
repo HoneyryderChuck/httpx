@@ -188,6 +188,96 @@ module Requests
         end
       end
 
+      def test_plugin_oauth_token_endpoint_refusal
+        with_oauth_metadata do |server|
+          session = HTTPX.plugin(:retries).plugin(
+            :oauth,
+            oauth_options: {
+              issuer: server.origin, token_endpoint: "#{server.origin}/token",
+              token_endpoint_auth_method: "client_secret_post",
+              client_id: "CLIENT_ID", client_secret: "WRONG"
+            }
+          )
+
+          response = session.get(build_uri("/client-credentials-authed", server.origin))
+
+          # the token request is not retried on 401, and its failure fails the request.
+          verify_error_response(response, HTTPX::HTTPError)
+          assert response.error.status == 401
+          assert server.token_requests.size == 1, "expected 1 token request (was #{server.token_requests.size})"
+        end
+      end
+
+      def test_plugin_oauth_token_endpoint_skips_discovery
+        with_oauth_metadata do |server|
+          session = HTTPX.plugin(
+            :oauth,
+            oauth_options: {
+              issuer: server.origin, token_endpoint: "#{server.origin}/token",
+              token_endpoint_auth_method: "client_secret_post",
+              client_id: "CLIENT_ID", client_secret: "SECRET"
+            }
+          )
+
+          response = session.get(build_uri("/client-credentials-authed", server.origin))
+          verify_status(response, 200)
+
+          assert server.metadata_requests.zero?
+          token_request = server.token_requests.first
+          assert token_request["grant_type"] == "client_credentials"
+          assert !token_request.key?("scope"), "expected no scope (was #{token_request["scope"].inspect})"
+        end
+      end
+
+      def test_plugin_oauth_skip_auth_header_is_local_to_the_caller
+        with_oauth_metadata do |server|
+          session = HTTPX.plugin(
+            :oauth,
+            oauth_options: { issuer: server.origin, client_id: "CLIENT_ID", client_secret: "SECRET", scope: "all" }
+          )
+          uri = build_uri("/client-credentials-authed", server.origin)
+
+          skipping = Thread::Queue.new
+          done = Thread::Queue.new
+          skipper = Thread.new do
+            session.skip_auth_header do
+              skipping << true
+              done.pop
+              session.get(uri)
+            end
+          end
+          skipping.pop
+
+          # another thread is inside skip_auth_header, which does not apply to this one.
+          response = session.get(uri)
+          done << true
+
+          verify_status(response, 200)
+          verify_status(skipper.value, 401)
+        end
+      end
+
+      def test_plugin_oauth_retries_sent_change_request_on_401
+        with_oauth_metadata do |server|
+          session = HTTPX.plugin(RequestInspector).plugin(:retries).plugin(
+            :oauth,
+            oauth_options: {
+              issuer: server.origin, token_endpoint: "#{server.origin}/token",
+              client_id: "CLIENT_ID", client_secret: "SECRET", access_token: "EXPIRED"
+            }
+          )
+
+          # a 401 says the request was rejected, so it's sent again (with a new token) although
+          # it was fully buffered and is not idempotent.
+          response = session.post(build_uri("/client-credentials-authed", server.origin), json: { a: 1 })
+
+          verify_status(response, 200)
+          # (the new token is requested in between, through the same session)
+          statuses = session.total_responses.select { |r| r.uri.path == "/client-credentials-authed" }.map(&:status)
+          assert statuses == [401, 200], "expected a 401 and its retry (was #{statuses})"
+        end
+      end
+
       def test_plugin_oauth_deprecated_oauth_session_option
         with_oauth_metadata do |server|
           oauth_session = nil
