@@ -65,8 +65,8 @@ module HTTPX
           super
 
           @auth_header_value = @auth_header_expires_at = nil
+          @auth_header_regenerate = false
           @auth_header_value_mtx = Thread::Mutex.new
-          @skip_auth_header_value = false
         end
 
         # returns a new session where requests will be authorized using +token+ (or what the +blk+ yields),
@@ -100,19 +100,40 @@ module HTTPX
         private
 
         def send_request(request, *)
-          return super if @skip_auth_header_value || request.authorized?
+          request.skip_auth! if skip_auth_header?
 
-          auth_header_value = @auth_header_value_mtx.synchronize do
-            try_invalidate_auth_header_value
+          return super if request.auth_skipped? || request.authorized?
 
-            @auth_header_value ||= generate_auth_token(request, false).tap do
-              set_auth_header_expires_at(request)
-            end
+          begin
+            auth_header_value = fetch_auth_header_value(request)
+          rescue Error => e
+            # generating the token may involve requests of its own (i.e. oauth).
+            response = ErrorResponse.new(request, e)
+            request.response = response
+            request.emit_response(response)
+            return
           end
 
           request.authorize(auth_header_value) if auth_header_value
 
           super
+        end
+
+        def fetch_auth_header_value(request)
+          @auth_header_value_mtx.synchronize do
+            try_invalidate_auth_header_value
+
+            @auth_header_value ||= begin
+              token = generate_auth_token(request, @auth_header_regenerate)
+              @auth_header_regenerate = false
+              set_auth_header_expires_at(request)
+              token
+            end
+          end
+        end
+
+        def skip_auth_header?
+          skip_auth_header_store.key?(self)
         end
 
         def try_invalidate_auth_header_value
@@ -159,10 +180,20 @@ module HTTPX
         def initialize(*)
           super
           @auth_token_value = @auth_header_value = nil
+          @auth_skipped = false
         end
 
         def authorized?
           !@auth_token_value.nil?
+        end
+
+        # whether the request is sent without authorization (see Session#skip_auth_header).
+        def auth_skipped?
+          @auth_skipped
+        end
+
+        def skip_auth!
+          @auth_skipped = true
         end
 
         def unauthorize!
@@ -190,7 +221,11 @@ module HTTPX
           private
 
           def retryable_request?(request, response, options)
-            super || auth_error?(response, options)
+            # bubble up an auth error raised when the auth header logic was skipped.
+            # (see Session#skip_auth_header)
+            return false if request.auth_skipped? && auth_error?(response, options)
+
+            super
           end
 
           # a request rejected for its credentials was not handled by the peer, so safe to retry;
@@ -208,6 +243,8 @@ module HTTPX
           def prepare_to_retry(request, response, retry_after)
             super
 
+            return if request.auth_skipped?
+
             return unless auth_error?(response, request.options) ||
                           (@options.generate_auth_value_on_retry && @options.generate_auth_value_on_retry.call(response)) ||
                           (
@@ -215,13 +252,15 @@ module HTTPX
                              expires_at < (Time.now.utc.to_i + (retry_after || 0))
                           )
 
-            # regenerate token before retry, but only if it's the first request from batch failing.
+            # discard the token, so that it's regenerated when the request is sent again, but only if
+            # it's the first request from batch failing.
+            #
             # otherwise, it means that the first request already passed here, so this request should
-            # use whatever was generated for it.
+            # use whatever is generated for it.
             @auth_header_value_mtx.synchronize do
               if request.auth_token_value == @auth_header_value
-                @auth_header_value = generate_auth_token(request, true)
-                set_auth_header_expires_at(request)
+                @auth_header_value = @auth_header_expires_at = nil
+                @auth_header_regenerate = true
               end
             end
 
