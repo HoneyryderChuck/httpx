@@ -5,8 +5,22 @@ module HTTPX
 
       def self.load_dependencies: (singleton(Session)) -> void
 
+      interface _RateLimiterOptions
+        def max_retry_after: () -> Float?
+      end
+
+      module OptionsMethods
+        private
+
+        def option_max_retry_after: (_ToF value) -> Float
+      end
+
       module InstanceMethods
         def rate_limit_error?: (response response) -> bool
+
+        def retry_after_exceeded?: (response response, Options & _RateLimiterOptions options) -> bool
+
+        def response_retry_after: (response response) -> interval?
       end
     end
 

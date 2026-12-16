@@ -242,4 +242,8 @@ class OptionsTest < Minitest::Test
     assert_raises(TypeError) { HTTPX.plugin(:cache, cache_ttl: -1) }
     assert_raises(TypeError) { HTTPX.plugin(:cache, cache_ttl: "1") }
   end
+
+  def test_plugin_rate_limiter_validate_max_retry_after
+    assert_raises(TypeError) { HTTPX.plugin(:rate_limiter, max_retry_after: 0) }
+  end
 end
