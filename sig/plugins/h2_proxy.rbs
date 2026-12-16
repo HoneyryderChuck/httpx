@@ -1,8 +1,6 @@
 module HTTPX
   module Plugins
     module H2Proxy
-      SSL_WRAPS_IO_LIKE: bool
-
       def self.load_dependencies: (singleton(Session) klass) -> void
 
       def self.subplugins: () -> Hash[Symbol, Module]

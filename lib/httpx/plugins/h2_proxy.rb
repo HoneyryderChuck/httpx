@@ -23,6 +23,11 @@ module HTTPX
     module H2Proxy
       class << self
         def load_dependencies(klass)
+          unless SSL::IO_LIKE_SUPPORTED
+            raise Error, "the h2_proxy plugin requires openssl gem version #{SSL::IO_LIKE_MIN_VERSION} or higher " \
+                         "(current: #{OpenSSL::VERSION})"
+          end
+
           klass.plugin(:proxy)
 
           require_relative "h2_proxy/stream_io"

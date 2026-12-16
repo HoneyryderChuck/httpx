@@ -208,6 +208,8 @@ module Requests
       end
 
       def test_plugin_h2_connect_proxy
+        skip "the h2_proxy plugin requires openssl >= #{HTTPX::SSL::IO_LIKE_MIN_VERSION}" unless HTTPX::SSL::IO_LIKE_SUPPORTED
+
         HTTPX.plugin(:h2_proxy)
 
         session = HTTPX.plugin(SessionWithPool)
@@ -223,6 +225,8 @@ module Requests
       end
 
       def test_plugin_h2_connect_proxy_proxy_headers
+        skip "the h2_proxy plugin requires openssl >= #{HTTPX::SSL::IO_LIKE_MIN_VERSION}" unless HTTPX::SSL::IO_LIKE_SUPPORTED
+
         connect_headers = []
         connect_recorder = Module.new
         connect_recorder.const_set(:HTTP2Methods, Module.new do
@@ -253,6 +257,8 @@ module Requests
       end
 
       def test_plugin_h2_connect_proxy_connect_failed
+        skip "the h2_proxy plugin requires openssl >= #{HTTPX::SSL::IO_LIKE_MIN_VERSION}" unless HTTPX::SSL::IO_LIKE_SUPPORTED
+
         tunnel_streams = []
         stream_recorder = Module.new
         stream_recorder.const_set(:HTTP2Methods, Module.new do
@@ -279,6 +285,8 @@ module Requests
       end
 
       def test_plugin_h2_connect_proxy_tunnel_disabled
+        skip "the h2_proxy plugin requires openssl >= #{HTTPX::SSL::IO_LIKE_MIN_VERSION}" unless HTTPX::SSL::IO_LIKE_SUPPORTED
+
         return if tls?
 
         session = HTTPX.plugin(SessionWithPool)
@@ -294,6 +302,8 @@ module Requests
       end
 
       def test_plugin_h2_connect_proxy_keep_alive_timeout
+        skip "the h2_proxy plugin requires openssl >= #{HTTPX::SSL::IO_LIKE_MIN_VERSION}" unless HTTPX::SSL::IO_LIKE_SUPPORTED
+
         HTTPX.plugin(:h2_proxy)
 
         proxy_pings = 0
@@ -334,6 +344,8 @@ module Requests
       end
 
       def test_plugin_h2_proxy_multiplexes_origins
+        skip "the h2_proxy plugin requires openssl >= #{HTTPX::SSL::IO_LIKE_MIN_VERSION}" unless HTTPX::SSL::IO_LIKE_SUPPORTED
+
         return unless tls?
 
         session = HTTPX.plugin(SessionWithPool)
