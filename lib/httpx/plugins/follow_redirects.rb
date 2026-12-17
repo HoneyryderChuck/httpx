@@ -40,7 +40,7 @@ module HTTPX
 
         def option_max_redirects(value)
           num = Integer(value)
-          raise TypeError, ":max_redirects must be positive" if num.negative?
+          raise TypeError, "must be positive" if num.negative?
 
           num
         end
@@ -54,7 +54,7 @@ module HTTPX
         end
 
         def option_redirect_on(value)
-          raise TypeError, ":redirect_on must be callable" unless value.respond_to?(:call)
+          raise TypeError, "must be callable" unless value.respond_to?(:call)
 
           value
         end

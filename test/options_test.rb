@@ -84,9 +84,9 @@ class OptionsTest < Minitest::Test
     assert_equal 30, Options.new(timeout: { connect_timeout: 30 }).timeout[:connect_timeout]
     assert_equal 30.5, Options.new(timeout: { connect_timeout: 30.5 }).timeout[:connect_timeout]
     ex = assert_raises(TypeError) { Options.new(timeout: { connect_timeout: "30" }) }
-    assert_match(/`:connect_timeout` must be numeric/, ex.message)
+    assert_equal "`:timeout` has a non-numeric value for `:connect_timeout`", ex.message
     ex = assert_raises(TypeError) { Options.new(timeout: { invalid_timeout: 30 }) }
-    assert_match(/invalid timeout: `:invalid_timeout`/, ex.message)
+    assert_equal "`:timeout` has an invalid timeout: `:invalid_timeout`", ex.message
   end
 
   def test_options_merge_hash
@@ -245,5 +245,22 @@ class OptionsTest < Minitest::Test
 
   def test_plugin_rate_limiter_validate_max_retry_after
     assert_raises(TypeError) { HTTPX.plugin(:rate_limiter, max_retry_after: 0) }
+  end
+
+  def test_options_type_error_prefixed_with_option_name
+    ex = assert_raises(TypeError) { Options.new(max_requests: 0) }
+    assert_equal "`:max_requests` must be positive", ex.message
+
+    ex = assert_raises(TypeError) { Options.new.merge(max_concurrent_requests: -1) }
+    assert_equal "`:max_concurrent_requests` must be positive", ex.message
+
+    ex = assert_raises(TypeError) { Options.new(transport: "tcp") }
+    assert_equal "`:transport` `tcp` is an unsupported transport type", ex.message
+
+    ex = assert_raises(TypeError) { HTTPX.plugin(:retries, max_retries: -1) }
+    assert_equal "`:max_retries` must be positive", ex.message
+
+    ex = assert_raises(TypeError) { HTTPX.plugin(:retries).with(retry_after: :smth) }
+    assert_equal "`:retry_after` `:smth` is not a supported backoff algorithm", ex.message
   end
 end

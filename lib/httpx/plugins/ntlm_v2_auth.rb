@@ -47,7 +47,7 @@ module HTTPX
         private
 
         def option_ntlm(value)
-          raise TypeError, ":ntlm must be a #{Authenticator}" unless value.is_a?(NtlmV2Auth::Authenticator)
+          raise TypeError, "must be a #{Authenticator}" unless value.is_a?(NtlmV2Auth::Authenticator)
 
           value
         end

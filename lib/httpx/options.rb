@@ -152,7 +152,8 @@ module HTTPX
           next
         end
 
-        value = __send__(:"option_#{k}", v)
+        value = set_option(k, v)
+
         instance_variable_set(:"@#{k}", value)
       end
 
@@ -284,7 +285,7 @@ module HTTPX
           next
         end
 
-        v = opts.__send__(:"option_#{opt}", v)
+        v = set_option(opt, v)
 
         orig_v = public_send(opt)
 
@@ -397,10 +398,18 @@ module HTTPX
 
     private
 
+    def set_option(opt_name, opt_value)
+      begin
+        __send__(:"option_#{opt_name}", opt_value)
+      rescue TypeError => e
+        raise TypeError, "`:#{opt_name}` #{e.message}", e.backtrace
+      end
+    end
+
     module OptionMethodsCache
       def option_integer(value)
         value = Integer(value) unless value.respond_to?(:infinite?) && value.infinite?
-        raise TypeError, "`:#{__method__.to_s.delete_prefix("option_")}` must be positive" unless value.positive?
+        raise TypeError, "must be positive" unless value.positive?
 
         value
       end
@@ -464,11 +473,11 @@ module HTTPX
 
       # Validate keys and values
       timeout_hash.each do |key, val|
-        raise TypeError, "invalid timeout: `:#{key}`" unless default_timeouts.include?(key)
+        raise TypeError, "has an invalid timeout: `:#{key}`" unless default_timeouts.include?(key)
 
         next if val.nil?
 
-        raise TypeError, "`:#{key}` must be numeric" unless val.is_a?(Numeric)
+        raise TypeError, "has a non-numeric value for `:#{key}`" unless val.is_a?(Numeric)
       end
 
       Timeouts.new(**timeout_hash)
@@ -480,7 +489,7 @@ module HTTPX
 
     def option_transport(value)
       transport = value.to_s
-      raise TypeError, "#{transport} is an unsupported transport type" unless %w[unix].include?(transport)
+      raise TypeError, "`#{transport}` is an unsupported transport type" unless %w[unix].include?(transport)
 
       transport
     end
@@ -505,21 +514,21 @@ module HTTPX
       when Symbol
         meth = :"resolver_#{resolver_type}_class"
 
-        raise TypeError, "`:resolver_class` must be a supported type" unless respond_to?(meth)
+        raise TypeError, "must be a supported type" unless respond_to?(meth)
 
         resolver_type
       when Class
-        raise TypeError, "`:resolver_class` must be a subclass of `#{Resolver::Resolver}`" unless resolver_type < Resolver::Resolver
+        raise TypeError, "must be a subclass of `#{Resolver::Resolver}`" unless resolver_type < Resolver::Resolver
 
         resolver_type
       else
-        raise TypeError, "`:resolver_class` must be a supported type"
+        raise TypeError, "must be a supported type"
       end
     end
 
     def option_resolver_cache(cache_type)
       if cache_type.is_a?(Symbol)
-        raise TypeError, ":resolver_cache: #{cache_type} is invalid" unless RESOLVER_TYPES.include?(cache_type)
+        raise TypeError, "`:#{cache_type}` is invalid" unless RESOLVER_TYPES.include?(cache_type)
 
         require "httpx/resolver/cache/file" if cache_type == :file
 
@@ -528,7 +537,7 @@ module HTTPX
                cache_type.respond_to?(:get) &&
                cache_type.respond_to?(:set) &&
                cache_type.respond_to?(:evict)
-          raise TypeError, "`:resolver_cache` must be a compatible resolver cache and implement `#resolve`, `#get`, `#set` and `#evict`"
+          raise TypeError, "must be a compatible resolver cache and implement `#resolve`, `#get`, `#set` and `#evict`"
         end
       end
 

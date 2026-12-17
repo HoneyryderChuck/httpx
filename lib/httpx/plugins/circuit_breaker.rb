@@ -110,34 +110,34 @@ module HTTPX
 
         def option_circuit_breaker_max_attempts(value)
           attempts = Integer(value)
-          raise TypeError, ":circuit_breaker_max_attempts must be positive" unless attempts.positive?
+          raise TypeError, "must be positive" unless attempts.positive?
 
           attempts
         end
 
         def option_circuit_breaker_reset_attempts_in(value)
           timeout = Float(value)
-          raise TypeError, ":circuit_breaker_reset_attempts_in must be positive" unless timeout.positive?
+          raise TypeError, "must be positive" unless timeout.positive?
 
           timeout
         end
 
         def option_circuit_breaker_break_in(value)
           timeout = Float(value)
-          raise TypeError, ":circuit_breaker_break_in must be positive" unless timeout.positive?
+          raise TypeError, "must be positive" unless timeout.positive?
 
           timeout
         end
 
         def option_circuit_breaker_half_open_drip_rate(value)
           ratio = Float(value)
-          raise TypeError, ":circuit_breaker_half_open_drip_rate must be a number between 0 and 1" unless (0..1).cover?(ratio)
+          raise TypeError, "must be a number between 0 and 1" unless (0..1).cover?(ratio)
 
           ratio
         end
 
         def option_circuit_breaker_break_on(value)
-          raise TypeError, ":circuit_breaker_break_on must be called with the response" unless value.respond_to?(:call)
+          raise TypeError, "must be called with the response" unless value.respond_to?(:call)
 
           value
         end

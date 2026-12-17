@@ -26,7 +26,7 @@ module HTTPX
         private
 
         def option_digest(value)
-          raise TypeError, ":digest must be a #{Authentication::Digest}" unless value.is_a?(Authentication::Digest)
+          raise TypeError, "must be a #{Authentication::Digest}" unless value.is_a?(Authentication::Digest)
 
           value
         end

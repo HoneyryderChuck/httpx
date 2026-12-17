@@ -191,7 +191,7 @@ module HTTPX
         end
 
         def option_supported_proxy_protocols(value)
-          raise TypeError, ":supported_proxy_protocols must be an Array" unless value.is_a?(Array)
+          raise TypeError, "must be an Array" unless value.is_a?(Array)
 
           value.map(&:to_s)
         end

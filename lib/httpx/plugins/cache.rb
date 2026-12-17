@@ -54,49 +54,49 @@ module HTTPX
         private
 
         def option_cache_key(v)
-          raise TypeError, "`:cache_key` must be a callable" unless v.respond_to?(:call)
+          raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
         def option_cacheable_request(v)
-          raise TypeError, "`:cacheable_request` must be a callable" unless v.respond_to?(:call)
+          raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
         def option_cacheable_response(v)
-          raise TypeError, "`:cacheable_response` must be a callable" unless v.respond_to?(:call)
+          raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
         def option_valid_cached_response(v)
-          raise TypeError, "`:valid_cached_response` must be a callable" unless v.respond_to?(:call)
+          raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
         def option_on_cache_hit(v)
-          raise TypeError, "`:on_cache_hit` must be a callable" unless v.respond_to?(:call)
+          raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
         def option_on_cache_miss(v)
-          raise TypeError, "`:on_cache_miss` must be a callable" unless v.respond_to?(:call)
+          raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
         def option_on_cache_set(v)
-          raise TypeError, "`:on_cache_set` must be a callable" unless v.respond_to?(:call)
+          raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
         def option_cache_ttl(value)
-          raise TypeError, "`:cache_ttl` must be a non-negative number" unless value.is_a?(Numeric) && !value.negative?
+          raise TypeError, "must be a non-negative number" unless value.is_a?(Numeric) && !value.negative?
 
           Float(value)
         end

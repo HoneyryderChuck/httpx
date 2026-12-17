@@ -40,7 +40,7 @@ module HTTPX
         def option_auth_header_expires_at(value)
           unless value.respond_to?(:call)
             value = Float(value)
-            raise TypeError, "`:auth_header_expires_at` must be positive" unless value.positive?
+            raise TypeError, "must be positive" unless value.positive?
           end
 
           value
@@ -48,13 +48,13 @@ module HTTPX
 
         def option_auth_header_expires_in(value)
           value = Float(value)
-          raise TypeError, "`:auth_header_expires_in` must be positive" unless value.positive?
+          raise TypeError, "must be positive" unless value.positive?
 
           value
         end
 
         def option_generate_auth_value_on_retry(value)
-          raise TypeError, "`:generate_auth_value_on_retry` must be a callable" unless value.respond_to?(:call)
+          raise TypeError, "must be a callable" unless value.respond_to?(:call)
 
           value
         end
