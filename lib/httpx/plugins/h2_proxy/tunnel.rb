@@ -8,6 +8,7 @@ module HTTPX
       # in the sense that the top-level connection proxies most of its calls to the respective tunnel.
       class Tunnel
         include Loggable
+
         using URIExtensions
 
         attr_reader :origin, :connection, :state
