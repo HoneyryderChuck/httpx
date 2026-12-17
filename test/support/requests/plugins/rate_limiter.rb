@@ -109,6 +109,42 @@ module Requests
         verify_rated_responses(rate_limiter_session, 429)
       end
 
+      def test_plugin_rate_limiter_http_status_codes
+        uri = build_uri("/get")
+
+        rate_limiter_session = HTTPX.plugin(RequestInspector)
+                                    .plugin(SessionWithMockResponse, mock_status: 409)
+                                    .plugin(:rate_limiter, rate_limit_http_status_codes: [409])
+
+        rate_limiter_session.get(uri)
+
+        verify_rated_responses(rate_limiter_session, 409)
+
+        # replaces the defaults.
+        rate_limiter_session = HTTPX.plugin(RequestInspector)
+                                    .plugin(SessionWithMockResponse, mock_status: 429)
+                                    .plugin(:rate_limiter, rate_limit_http_status_codes: [409])
+
+        response = rate_limiter_session.get(uri)
+
+        verify_status(response, 429)
+        assert rate_limiter_session.total_responses.size == 1, "expected no retry"
+      end
+
+      def test_plugin_rate_limiter_http_status_codes_per_request
+        rate_limiter_session = HTTPX.plugin(RequestInspector)
+                                    .plugin(SessionWithMockResponse, mock_status: 409)
+                                    .plugin(:rate_limiter, rate_limit_http_status_codes: [])
+
+        rate_limiter_session.get(build_uri("/get"), rate_limit_http_status_codes: [409])
+
+        verify_rated_responses(rate_limiter_session, 409)
+      end
+
+      def test_plugin_rate_limiter_http_status_codes_invalid
+        assert_raises(ArgumentError) { HTTPX.plugin(:rate_limiter, rate_limit_http_status_codes: ["four"]) }
+      end
+
       private
 
       def verify_rated_responses(session, rated_status)

@@ -3,11 +3,7 @@
 module HTTPX
   module Plugins
     #
-    # This plugin adds support for retrying requests when the request:
-    #
-    # * is rate limited;
-    # * when the server is unavailable (503);
-    # * when a 3xx request comes with a "retry-after" value
+    # This plugin adds support for retrying requests when the request is rate limited or unavailable.
     #
     # https://gitlab.com/os85/httpx/wikis/Rate-Limiter
     #
@@ -18,14 +14,26 @@ module HTTPX
         def load_dependencies(klass)
           klass.plugin(:retries)
         end
+
+        def extra_options(options)
+          options.merge(rate_limit_http_status_codes: RATE_LIMIT_CODES)
+        end
       end
 
       # adds support for the following options:
       #
       # :max_retry_after :: maximum number of seconds the "retry-after" header may ask to wait for; when longer,
       #                     the response is returned instead.
+      # :rate_limit_http_status_codes :: HTTP status codes of responses which are retried as rate-limited
+      #                                  (defaults to <tt>[429, 503]</tt>).
       module OptionsMethods
         private
+
+        def option_rate_limit_http_status_codes(value)
+          raise TypeError, "`:rate_limit_http_status_codes` must be a list of status codes" unless value.respond_to?(:map)
+
+          value.map { |code| Integer(code) }.freeze
+        end
 
         def option_max_retry_after(value)
           value = Float(value)
@@ -41,7 +49,7 @@ module HTTPX
         def retryable_response?(response, options)
           return false if retry_after_exceeded?(response, options)
 
-          rate_limit_error?(response) || super
+          rate_limit_error?(response, options) || super
         end
 
         # whether the peer-sent "retry-after" from +response+ exceeds the maximum allowed.
@@ -62,8 +70,8 @@ module HTTPX
           retry_after && Utils.parse_retry_after(retry_after)
         end
 
-        def rate_limit_error?(response)
-          response.is_a?(Response) && RATE_LIMIT_CODES.include?(response.status)
+        def rate_limit_error?(response, options)
+          response.is_a?(Response) && options.rate_limit_http_status_codes.include?(response.status)
         end
 
         # Servers send the "Retry-After" header field to indicate how long the
