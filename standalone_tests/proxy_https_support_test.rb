@@ -24,6 +24,9 @@ class ProxyHTTPSSupportTest < Minitest::Test
 
       error = assert_raises(HTTPX::Error) { HTTPX.plugin(:"proxy/https") }
       assert error.message.start_with?("HTTPS proxies require openssl gem version ")
+
+      error = assert_raises(HTTPX::Error) { HTTPX.plugin(:h2_proxy) }
+      assert error.message.start_with?("the h2_proxy plugin requires openssl gem version ")
     end
   end
 

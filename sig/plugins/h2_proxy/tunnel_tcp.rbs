@@ -1,0 +1,9 @@
+module HTTPX
+  module Plugins
+    module H2Proxy
+      class TunnelTCP < TCP
+        include TunnelIO
+      end
+    end
+  end
+end
