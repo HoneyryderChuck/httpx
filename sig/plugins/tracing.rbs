@@ -21,11 +21,17 @@ module HTTPX
         def merge: (instance) -> void
       end
 
-      interface _RetriesOptions
-        def tracer: () -> _Tracer
+      module OptionsMethods : Options
+        attr_reader tracer: Object & _Tracer
+
+        private
+
+        def option_tracer: [T] (T & _Tracer value) -> T
       end
 
-      module RequestMethods
+      module RequestMethods : Request
+        def initialize_dup: (tracingRequest orig) -> void
+
         attr_accessor init_time: Time?
 
         attr_accessor handshake_time: Float?
@@ -37,11 +43,19 @@ module HTTPX
         def calculate_init_time: () -> Time
       end
 
-      module ConnectionMethods
+      module ConnectionMethods : Connection
         @init_time: Time?
+
+        def send_request_to_parser: (tracingRequest request, ?bool head) -> bool
+
+        private
+
+        def handle_error: (StandardError error, ?tracingRequest? request) -> void
+
+        def ping: (tracingRequest request) -> void
       end
 
-      module HTTP2Methods
+      module HTTP2Methods : Connection::HTTP2
         @handshake_init_time: Time
         @pending: Array[tracingRequest]
 
@@ -50,9 +64,8 @@ module HTTPX
         def on_settings: (*untyped) -> void
       end
 
+      type tracingOptions = Options & OptionsMethods
       type tracingRequest = Request & RequestMethods
     end
-
-    type sessionTracing = Session
   end
 end

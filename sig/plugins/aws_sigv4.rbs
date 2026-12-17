@@ -8,6 +8,8 @@ module HTTPX
     end
 
     module AWSSigV4
+      type awsSigV4Options = Options & OptionsMethods
+      type awsSigV4Request = Request & RequestMethods
 
       class Credentials < Struct[[String, String, String?]]
         attr_reader username: String
@@ -26,7 +28,7 @@ module HTTPX
         @header_provider_field: String
         @algorithm: String
 
-        def sign!: (Request & RequestMethods request) -> void
+        def sign!: (awsSigV4Request request) -> void
 
         def self.new: (instance) -> instance
                     | (**untyped params) -> instance
@@ -54,25 +56,30 @@ module HTTPX
         def hexhmac: (String key, String value) -> String
       end
 
+      def self.load_dependencies: (*untyped) -> void
 
-      interface _SigV4Options
-        def sigv4_signer: () -> Signer?
+      def self.configure: (singleton(Session)) -> void
+
+      module OptionsMethods : Options
+        attr_reader sigv4_signer: Signer?
+
+        private
+
+        def option_sigv4_signer: (Signer) -> Signer
       end
 
-      def self.extra_options: (Options) -> (Options & _SigV4Options)
-      def self.load_dependencies: (singleton(Session)) -> void
-
-      module InstanceMethods
+      module InstanceMethods : Session
         def aws_sigv4_authentication: (**untyped) -> instance
+
+        # @override
+        def build_request: (verb verb, generic_uri uri, ?request_params params, ?Options options) -> awsSigV4Request
       end
 
-      module RequestMethods
+      module RequestMethods : Request
         def canonical_path: () -> String
 
         def canonical_query: () -> String
       end
     end
-
-    type awsSigV4Session = Session & AWSSigV4::InstanceMethods
   end
 end

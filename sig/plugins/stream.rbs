@@ -3,50 +3,57 @@ module HTTPX
     module Stream
       STREAM_REQUEST_OPTIONS: Hash[Symbol, untyped]
 
-      interface _StreamOptions
-        def stream: () -> boolish
+      type streamOptions = Options & OptionsMethods
+      type streamRequest = Request & RequestMethods
+      type streamResponse = Response & ResponseMethods
+      type streamSession = Session & InstanceMethods
 
-        def retry_stream_response_class: () -> singleton(StreamResponse)
+      def self.extra_options: [T] (T & Options options) -> T 
+
+      module OptionsMethods : Options
+        attr_reader stream: boolish
+
+        attr_reader stream_response_class: singleton(StreamResponse)
+
+        private
+
+        def option_stream: (boolish) -> boolish
+
+        def option_stream_response_class: [T] (T & singleton(StreamResponse)) -> T
       end
 
-      module InstanceMethods
-        @options: Options & _StreamOptions
-
+      module InstanceMethods : Session
         private
 
         def request: (*Request, **untyped?) -> (response | Array[response] | StreamResponse)
                    | (*untyped, **untyped?) -> (response | Array[response] | StreamResponse)
       end
 
-      module RequestMethods
+      module RequestMethods : Request
         attr_accessor stream: StreamResponse?
       end
 
-      module ResponseMethods
+      module ResponseMethods : Response
         def stream: () -> StreamResponse?
       end
 
-      module ResponseBodyMethods
+      module ResponseBodyMethods : Response::Body
         @stream: StreamResponse?
       end
     end
-
-    type sessionStream = Session & Stream::InstanceMethods
   end
 
   class StreamResponse
     include _ToS
 
-    type streamRequest = Request & Plugins::Stream::RequestMethods
+    attr_reader request: Plugins::Stream::streamRequest
+    @options: Plugins::Stream::streamOptions
 
     interface _ChunkSource
       def next: () -> String
     end
 
-    attr_reader request: streamRequest
-    @options: Options & Plugins::Stream::_StreamOptions
-
-    @session: Plugins::sessionStream
+    @session: Plugins::Stream::streamSession
     @chunk_source: _ChunkSource?
     @buffered_chunks: Array[String]
     @on_chunk: ^(String) -> void | nil
@@ -61,7 +68,7 @@ module HTTPX
 
     def on_chunk: (string) -> void
 
-    def initialize: (streamRequest, Plugins::sessionStream) -> void
+    def initialize: (Plugins::Stream::streamRequest, Plugins::Stream::streamSession) -> void
 
     private
 

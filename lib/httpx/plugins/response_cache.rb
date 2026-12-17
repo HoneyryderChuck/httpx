@@ -163,6 +163,7 @@ module HTTPX
 
         # returns a unique cache key as a String identifying this request
         def response_cache_key
+          # @type ivar @options: responseCacheOptions
           @response_cache_key ||= begin
             keys = [@verb, @uri.merge(path)]
 
@@ -186,6 +187,7 @@ module HTTPX
 
         # eager-copies the response headers and body from {RequestMethods#cached_response}.
         def copy_from_cached!
+          # @type ivar @request: responseCacheRequest
           cached_response = @request.cached_response
 
           return unless cached_response

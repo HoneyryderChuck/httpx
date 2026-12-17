@@ -1,32 +1,58 @@
 module HTTPX
   module Plugins
     module Hedging
-      interface _HedgingOptions
-        def hedge_after: () -> (^(requestHedging request, Response response) -> interval | interval)?
-      end
+      type hedgingOptions = Options & OptionsMethods
+      type hedgingRequest = Request & RequestMethods
+      type hedgingResponse = Response & ResponseMethods
+      type hedgingConnection = Connection & ConnectionMethods
 
-      module InstanceMethods
+      module OptionsMethods : Options
+        attr_reader hedge_after: (^(hedgingRequest request, Response response) -> interval | interval)?
+
         private
 
-        def hedge_connection: (connectionHedging connection) -> connectionHedging
-
-        def hedge_request!: (requestHedging request, connectionHedging connection, Selector selector) -> void
-
-        def hedge_request_on_open_connection!: (requestHedging request, connectionHedging connection, Selector selector) -> void
-
-        def when_to_hedge: (requestHedging request) -> interval?
+        def option_hedge_after: (^(hedgingRequest request, Response response) -> interval) -> (^(hedgingRequest request, Response response) -> interval)
+                              | (_ToF value) -> interval
       end
 
-      module RequestMethods
-        attr_reader hedge_request: requestHedging?
+      module InstanceMethods : Session
+        # @override 
+        def select_connection: (hedgingConnection connection, Selector selector) -> void
+
+        private
+
+        # @override 
+        def do_request: (hedgingRequest request, hedgingConnection connection, Selector selector) -> void
+
+        # @override 
+        def on_resolver_connection: (hedgingConnection connection, Selector selector) -> void
+
+        # @override
+        def can_checkin?: (hedgingConnection connection) -> boolish
+
+        def hedge_connection: (hedgingConnection connection) -> hedgingConnection
+
+        def hedge_request!: (hedgingRequest request, hedgingConnection connection, Selector selector) -> void
+
+        def hedge_request_on_open_connection!: (hedgingRequest request, hedgingConnection connection, Selector selector) -> void
+
+        def when_to_hedge: (hedgingRequest request) -> interval?
+      end
+
+      module RequestMethods : Request
+        def dup: () -> hedgingRequest
+
+        def connection: () -> hedgingConnection?
+
+        attr_reader hedge_request: hedgingRequest?
 
         @is_hedge_request: bool
 
         @hedge_error: ErrorResponse?
 
-        def hedge_request=: (requestHedging? request) -> void
+        def hedge_request=: (hedgingRequest? request) -> void
 
-        def initialize_dup: (requestHedging orig) -> void
+        def initialize_dup: (hedgingRequest orig) -> void
 
         def emit_response: (response response) -> void
 
@@ -35,28 +61,44 @@ module HTTPX
         def hedge_in_flight?: () -> bool
       end
 
-      module ConnectionMethods
-        attr_reader hedge_connection: connectionHedging?
+      module ResponseMethods : Response
+      end
+
+      module ConnectionMethods : Connection
+        attr_reader hedge_connection: hedgingConnection?
 
         attr_accessor is_hedge_connection: bool
 
         def diagnostics: () -> String
 
-        def hedge_connection=: (connectionHedging? connection) -> void
+        def hedge_connection=: (hedgingConnection? connection) -> void
 
+        # override
+        def dup: () -> hedgingConnection
+
+        # override
+        def pending: () -> Array[hedgingRequest]
+
+        def try_yield_hedge_connection: [T] () { (hedgingConnection?) -> T } -> T
+
+        # override
         def match?: (http_uri uri, Options options) -> bool
+
+        # override
+        def mergeable?: (hedgingConnection connection) -> bool
 
         def terminate: () -> void
 
-        def try_yield_connection: [T] () { (connectionHedging) -> T } -> T
+        # override
+        def send: (hedgingRequest request) -> void
+
+        private
+
+        # override
+        def send_request_to_parser: (hedgingRequest request, ?bool head) -> bool
       end
     end
-    type optionsHedging = Options & Hedging::_HedgingOptions
 
     type sessionHedging = Session & Hedging::InstanceMethods
-
-    type requestHedging = Request & Hedging::RequestMethods
-
-    type connectionHedging = Connection & Hedging::ConnectionMethods
   end
 end

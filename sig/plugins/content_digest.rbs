@@ -15,37 +15,46 @@ module HTTPX
 
       SUPPORTED_ALGORITHMS: Hash[String, singleton(OpenSSL::Digest)]
 
-      interface _ContentDigestOptions
-        def digest_algorithm: () -> String
-        def encode_content_digest: () -> (bool | ^(Request) -> boolish)
-        def validate_content_digest: () -> (bool | ^(contentDigestResponse) -> boolish)
-      end
+      type contentDigestOptions = Options & OptionsMethods
+      type contentDigestResponse = Response
+      type contentDigestResponseBody = Response::Body & ResponseBodyMethods
 
-      # def self.extra_options: (Options) -> contentDigestOptions
+      module OptionsMethods : Options
+        attr_reader content_digest_algorithm: String
 
-      module InstanceMethods
+        attr_reader encode_content_digest: bool | ^(Request) -> boolish
+
+        attr_reader validate_content_digest: bool | ^(contentDigestResponse) -> boolish
+
         private
 
-        def validate_content_digest: (Response response) -> void
+        def option_content_digest_algorithm: (String) -> String
+
+        def option_encode_content_digest: (bool) -> bool
+                                        | (^(Request) -> boolish) -> (^(Request) -> boolish)
+
+        def option_validate_content_digest: (bool) -> bool
+                                          | (^(contentDigestResponse) -> boolish) -> (^(contentDigestResponse) -> boolish)
+      end
+
+      def self.extra_options: [T] (T & Options options) -> T
+
+      module InstanceMethods : Session
+        private
+
+        def validate_content_digest: (contentDigestResponse response) -> void
 
         def extract_content_digests: (String) -> Hash[String, String]
 
-        def base64digest: (Request::Body | contentDigestResponseBody body) -> String
+        def base64digest: (Request::Body | ResponseBodyMethods body) -> String
       end
 
-      module ResponseMethods
-        attr_reader body: contentDigestResponseBody
-      end
-
-      module ResponseBodyMethods
+      module ResponseBodyMethods : Response::Body
         attr_reader content_digest_buffer: Response::Buffer?
+
+        # @override
+        def initialize: (contentDigestResponse response, contentDigestOptions options) -> void
       end
-
-      type contentDigestOptions = Options & _ContentDigestOptions
-      type contentDigestResponse = Response & ResponseMethods
-      type contentDigestResponseBody = Response::Body & ResponseBodyMethods
     end
-
-    type sessionContentDigest = Session & ContentDigest::InstanceMethods
   end
 end

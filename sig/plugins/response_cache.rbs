@@ -5,32 +5,59 @@ module HTTPX
       CACHEABLE_STATUS_CODES: Array[Integer]
       SUPPORTED_VARY_HEADERS: Array[String]
 
-      def self?.cacheable_response?: (::HTTPX::ErrorResponse | responseCacheResponse response) -> bool
+      type responseCacheOptions = Options & Cache::OptionsMethods & OptionsMethods
+      type responseCacheRequest = Request & Cache::RequestMethods & RequestMethods
+      type responseCacheResponse = Response & Cache::ResponseMethods & ResponseMethods
 
-      interface _ResponseCacheOptions
-        def supported_vary_headers: () -> Array[String]
-      end
+      def self.load_dependencies: (singleton(Session) klass) -> void
 
-      module InstanceMethods
+      def self.extra_options: [T] (T & Options options) -> T
+
+      def self?.cacheable_response?: (responseCacheResponse | ErrorResponse response) -> bool
+
+      module OptionsMethods : Options, Cache::OptionsMethods
+        attr_reader supported_vary_headers: Array[String]
+
         private
 
-        def match_by_vary?: (responseCacheRequest request, responseCacheResponse response) -> bool
+        def option_supported_vary_headers: (Array[String] value) -> Array[String]
+      end
+
+      module InstanceMethods : Session, Cache::InstanceMethods
+        private
+
+        # @override
+        def resolve_cache_lookup: (responseCacheRequest request, responseCacheResponse response) -> void
+
+        # @override
+        def cache_miss: (responseCacheRequest request) -> void
+
+        def prepare_cache: (responseCacheRequest request) -> void
+
+        def cacheable_request?: (responseCacheRequest request) -> boolish
+
+        def cacheable_response?: (responseCacheRequest request, responseCacheResponse response) -> boolish
+
+        def valid_cached_response?: (responseCacheRequest request, responseCacheResponse cached_response) -> boolish
+
+        def retrieve_cached_response: (responseCacheRequest request) -> responseCacheResponse?
 
         def revalidatable?: (responseCacheRequest request, responseCacheResponse cached_response) -> bool
+
+        def match_by_vary?: (responseCacheRequest request, responseCacheResponse response) -> bool
       end
 
-      module RequestMethods
-        attr_accessor cached_response: responseCacheResponse?
-        attr_reader options: responseCacheOptions
-
+      module RequestMethods : Request, Cache::RequestMethods
         @response_cache_key: String
 
-        private
+        def cached_response: () -> responseCacheResponse?
+
+        def response_cache_key: () -> String
 
         def cacheable_verb?: () -> bool
       end
 
-      module ResponseMethods
+      module ResponseMethods : Response, Cache::ResponseMethods
         attr_writer revalidated_at: Time
 
         @cache_control: Array[String]?
@@ -38,6 +65,8 @@ module HTTPX
         @vary: Array[String]?
 
         @date: Time?
+
+        def original_request: () -> responseCacheRequest?
 
         def copy_from_cached!: () -> void
 
@@ -53,15 +82,6 @@ module HTTPX
 
         def date: () -> Time
       end
-
-
-      type responseCacheOptions = Options & Cache::_CacheOptions & _ResponseCacheOptions
-
-      type responseCacheRequest = Request & Cache::RequestMethods & RequestMethods
-
-      type responseCacheResponse = Response & Cache::ResponseMethods & ResponseMethods
     end
-
-    type sessionResponseCache = Session & Cache::InstanceMethods & ResponseCache::InstanceMethods
   end
 end

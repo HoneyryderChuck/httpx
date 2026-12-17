@@ -1,10 +1,19 @@
 module HTTPX
   module Plugins
     module FiberConcurrency
-      module InstanceMethods
+      type fiberConcurrencyRequest = Request & RequestMethods
+      type fiberConcurrencyConnection = Connection & ConnectionMethods
+
+      def self.subplugins: () -> Hash[Symbol, Module]
+
+      module InstanceMethods : Session
+        private
+
+        # @override
+        def send_request: (fiberConcurrencyRequest request, Selector selector, ?Options options) ?{ (Connection) -> void } -> void
       end
 
-      module RequestMethods
+      module RequestMethods : Request
         attr_reader context: Fiber?
 
         def set_context!: () -> void
@@ -12,7 +21,7 @@ module HTTPX
         def current_context?: () -> boolish
       end
 
-      module ConnectionMethods
+      module ConnectionMethods : Connection
 
         def current_context?: () -> boolish
 
@@ -20,7 +29,9 @@ module HTTPX
 
         def call: () -> void
 
-        def send: (request request) -> void
+        def send: (fiberConcurrencyRequest request) -> void
+
+        def pending_count: () -> Integer
 
         # protected
         def backlog?: () -> boolish
@@ -32,7 +43,7 @@ module HTTPX
         def clear_pending_requests: () -> void
       end
 
-      module HTTP1Methods
+      module HTTP1Methods : Connection::HTTP1
         def interests: () -> io_interests?
 
         def backlog?: () -> bool
@@ -40,8 +51,11 @@ module HTTPX
         def other_contexts?: () -> boolish
       end
 
-      module HTTP2Methods
-        @contexts: Hash[Fiber, Set[Request]]
+      module HTTP2Methods : Connection::HTTP2
+        @contexts: Hash[Fiber?, Set[fiberConcurrencyRequest]]
+
+        # @override
+        def send: (fiberConcurrencyRequest request, ?bool head) -> bool
 
         def backlog?: () -> bool
 
@@ -49,31 +63,39 @@ module HTTPX
 
         private
 
-        def add_to_context: (request request) -> void
+        # @override
+        def on_stream_close: (::HTTP2::Stream stream, fiberConcurrencyRequest request, (Symbol | StandardError)? error) -> void
 
-        def clear_from_context: (request request) -> void
+        # @override
+        def teardown: (?fiberConcurrencyRequest? request) -> void
+
+        def add_to_context: (fiberConcurrencyRequest request) -> void
+
+        def clear_from_context: (fiberConcurrencyRequest request) -> void
       end
 
-      module NativeResolverMethods
+      module ResolverNativeMethods : Resolver::Native
       end
 
-      module SystemResolverMethods
+      module ResolverSystemMethods : Resolver::System
+        private
+
+        def current_context?: () -> boolish
       end
 
       module FiberConcurrencyH2C
-        module HTTP2Methods
+        module HTTP2Methods : Connection::HTTP2, FiberConcurrency::HTTP2Methods
+          def upgrade: (fiberConcurrencyRequest request, Response response) -> void
         end
       end
 
-       module FiberConcurrencyStream
-        module StreamResponseMethods
+      module FiberConcurrencyStream
+        type fiberConcurrencyStreamRequest = Request & Stream::RequestMethods & FiberConcurrency::RequestMethods
+
+        module StreamResponseMethods : StreamResponse
           def close: () -> void
         end
       end
-
-      type request = Request & RequestMethods
     end
-
-    type sessionFiberConcurrency = Session & FiberConcurrency::InstanceMethods
   end
 end

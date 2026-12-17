@@ -7,77 +7,90 @@ module HTTPX
       DEFAULT_JITTER: ^(interval) -> interval
       BACKOFF_ALGORITHMS: Array[Symbol]
 
-      def self?.retry_after_polynomial_backoff: (retriesRequest request, retriesResponse response) -> interval
+      def self?.retry_after_polynomial_backoff: (retriesRequest request, retriesResponse | ErrorResponse response) -> interval
 
-      def self?.retry_after_exponential_backoff: (retriesRequest request, retriesResponse response) -> interval
+      def self?.retry_after_exponential_backoff: (retriesRequest request, retriesResponse | ErrorResponse response) -> interval
+
+      type retriesOptions = Options & OptionsMethods
+      type retriesRequest = Request & RequestMethods & Plugins::_WithOptions[retriesOptions]
+      type retriesResponse = Response & ResponseMethods
 
       interface _RetryCallback
-        def call: (retriesResponse response) -> bool?
+        def call: (retriesResponse | ErrorResponse response) -> bool?
       end
 
-      interface _RetriesOptions
-        def retry_after: () -> (^(retriesRequest request, retriesResponse response) -> interval | interval)?
+      module OptionsMethods : Options
+        attr_reader retry_after: (^(retriesRequest request, retriesResponse | ErrorResponse response) -> interval | Method | interval)?
 
-        def retry_jitter: () -> ^(interval jitter) -> interval
+        attr_reader retry_jitter: ^(interval jitter) -> interval
 
-        def max_retries: () -> Integer
+        attr_reader max_retries: Integer
 
-        def retry_change_requests: () -> boolish
+        attr_reader retry_change_requests: boolish
 
-        def retry_on: () -> _RetryCallback?
+        attr_reader retry_on: _RetryCallback?
+
+        private
+
+        def option_retry_after: [T] (T & ^(retriesRequest request, retriesResponse | ErrorResponse response) -> interval) -> T
+                              | (Symbol value) -> Method
+                              | (Method value) -> Method
+                              | (_ToF value) -> Float
+
+        def option_retry_jitter: [T] (^(interval jitter) -> interval) -> T
+
+        def option_max_retries: (_ToI value) -> Integer
+
+        def option_retry_change_requests: (boolish) -> boolish
+
+        def option_retry_on: (_RetryCallback value) -> _RetryCallback
       end
 
-      def self.extra_options: (Options options) -> retriesOptions
+      def self.extra_options: [T] (T & retriesOptions options) -> T
 
-      module InstanceMethods
+      module InstanceMethods : Session
         def max_retries: (int) -> instance
 
         private
 
-        def fetch_response: (retriesRequest request, Selector selector, retriesOptions options) -> retriesResponse?
+        def fetch_response: (retriesRequest request, Selector selector, retriesOptions options) -> (retriesResponse | ErrorResponse)?
 
-        def retryable_request?: (retriesRequest request, retriesResponse response, retriesOptions options) -> boolish
+        def retryable_request?: (retriesRequest request, retriesResponse | ErrorResponse response, retriesOptions options) -> boolish
 
         def replayable_request?: (retriesRequest request) -> bool
 
-        def request_not_fully_sent?: (retriesRequest request, retriesResponse response, retriesOptions options) -> bool
+        def request_not_fully_sent?: (retriesRequest request, retriesResponse | ErrorResponse response, retriesOptions options) -> bool
 
-        def retryable_response?: (retriesResponse response, retriesOptions options) -> boolish
+        def retryable_response?: (retriesResponse | ErrorResponse response, retriesOptions options) -> boolish
 
-        def retryable_error?: (_Exception error, Options options) -> boolish
+        def retryable_error?: (_Exception error, retriesOptions options) -> boolish
 
-        def try_partial_retry: (retriesRequest request, retriesResponse response) -> void
+        def try_partial_retry: (retriesRequest request, retriesResponse | ErrorResponse response) -> void
 
-        def prepare_to_retry: (retriesRequest request, retriesResponse response, interval? retry_after) -> void
+        def prepare_to_retry: (retriesRequest request, retriesResponse | ErrorResponse response, interval? retry_after) -> void
 
-        def can_reconnect?: (retriesRequest request, retriesResponse response) -> bool
+        def can_reconnect?: (retriesRequest request, retriesResponse | ErrorResponse response) -> bool
 
-        def when_to_retry: (retriesRequest request, retriesResponse response, retriesOptions options) -> interval?
+        def when_to_retry: (retriesRequest request, retriesResponse | ErrorResponse response, retriesOptions options) -> interval?
       end
 
-      module RequestMethods
-        attr_reader options: retriesOptions
+      module RequestMethods : Request
+        # attr_reader options: OptionsMethods
 
         attr_accessor retries: Integer
 
         attr_writer partial_response: retriesResponse?
 
-        def response=: (retriesResponse response) -> void
+        def response=: (retriesResponse | ErrorResponse response) -> void
+
+        def initialize_dup: (retriesRequest orig) -> void
+
+        def idempotent?: () -> bool
       end
 
-      module ResponseMethods
-        def from_partial_response: (retriesHTTPResponse response) -> void
+      module ResponseMethods : Response
+        def from_partial_response: (retriesResponse response) -> void
       end
-
-      type retriesOptions = Options & _RetriesOptions
-
-      type retriesRequest = Request & RequestMethods
-
-      type retriesHTTPResponse = Response & ResponseMethods
-
-      type retriesResponse = retriesHTTPResponse | ErrorResponse
     end
-
-    type sessionRetries = Session & Retries::InstanceMethods
   end
 end

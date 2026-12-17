@@ -202,9 +202,36 @@ module Requests
           response = session.get(build_uri("/client-credentials-authed", server.origin))
 
           # the token request is not retried on 401, and its failure fails the request.
-          verify_error_response(response, HTTPX::HTTPError)
-          assert response.error.status == 401
+          verify_error_response(response, HTTPX::Plugins::Auth::AuthHeaderValueError)
+          assert response.error.cause.is_a?(HTTPX::HTTPError)
+          assert response.error.cause.status == 401
           assert server.token_requests.size == 1, "expected 1 token request (was #{server.token_requests.size})"
+        end
+      end
+
+      [
+        ["application/json", JSON.dump({ "token_type" => "bearer" })],
+        ["application/json", JSON.dump({ "access_token" => "" })],
+        ["application/json", JSON.dump(%w[CLIENT-CREDS-AUTH])],
+        ["application/json", "{nope"],
+        ["text/html", "<html></html>"],
+      ].each_with_index do |token_response, idx|
+        define_method :"test_plugin_oauth_token_response_without_access_token_#{idx}" do
+          with_oauth_metadata(token_response: token_response) do |server|
+            session = HTTPX.plugin(
+              :oauth,
+              oauth_options: {
+                issuer: server.origin, token_endpoint: "#{server.origin}/token",
+                client_id: "CLIENT_ID", client_secret: "SECRET"
+              }
+            )
+
+            # the request is not sent without authorization.
+            response = session.get(build_uri("/client-credentials-authed", server.origin))
+            verify_error_response(response, HTTPX::Plugins::Auth::AuthHeaderValueError)
+            assert response.error.cause.is_a?(HTTPX::Plugins::OAuth::TokenResponseError)
+            assert server.token_requests.size == 1
+          end
         end
       end
 

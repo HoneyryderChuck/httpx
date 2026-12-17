@@ -4,11 +4,22 @@ module HTTPX
     # https://gitlab.com/os85/httpx/wikis/OAuth
     #
     module OAuth
+      type oauthOptions = Options & Auth::OptionsMethods & OptionsMethods
+
       def self.load_dependencies: (singleton(Session) klass) -> void
+
+      def self.subplugins: () -> Hash[Symbol, Module]
+
+      def self.extra_options: (Options options) -> Options
 
       type grant_type = "client_credentials" | "refresh_token"
 
       type token_auth_method = "client_secret_basic" | "client_secret_post"
+
+      type token_response = { access_token: String, ?refresh_token: String, ?expires_in: Integer }
+
+      class TokenResponseError < Error
+      end
 
       SUPPORTED_GRANT_TYPES: ::Array[grant_type]
 
@@ -47,6 +58,8 @@ module HTTPX
 
         def token_endpoint_auth_method: () -> String
 
+        def expires_at: () -> Integer?
+
         def reset!: () -> void
 
         def fetch_access_token: (sessionOAuth http) -> String
@@ -55,14 +68,13 @@ module HTTPX
 
         private
 
+        def parse_token_response: (Response token_response) -> token_response
 
         def load: (sessionOAuth http) -> void
       end
 
-      interface _OAuthOptions
-        def oauth_session: () -> OAuthSession?
-
-        def oauth_options: () -> {
+      module OptionsMethods : Options, Auth::OptionsMethods
+        type oauth_session_options = {
           issuer: uri,
           client_id: String,
           client_secret: String,
@@ -75,12 +87,21 @@ module HTTPX
           ?token_endpoint_auth_method: ::String,
           ?audience: ::String,
           ?token_expiry_leeway: Integer
-        }?
+        }
+
+        attr_reader oauth_session: OAuthSession?
+
+        attr_reader oauth_options: oauth_session_options?
+
+        private
+
+        def option_oauth_session: (OAuthSession | oauth_session_options) -> OAuthSession
+
+        def option_oauth_options: (untyped value) -> oauth_session_options
       end
 
-      module InstanceMethods
+      module InstanceMethods : Session, Auth::InstanceMethods
         attr_reader oauth_session: OAuthSession
-        @options: Options & _OAuthOptions
 
         def oauth_auth: (**untyped args) -> instance
 
@@ -96,7 +117,7 @@ module HTTPX
       end
 
       module OAuthRetries
-        module InstanceMethods
+        module InstanceMethods : Session, Auth::InstanceMethods, OAuth::InstanceMethods, Retries::InstanceMethods
         end
       end
     end

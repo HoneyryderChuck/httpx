@@ -4,24 +4,37 @@ module HTTPX
 
   module Plugins
     module SsrfFilter
+      type ssrfFilterOptions = Options & OptionsMethods
+      type ssrfFilterConnection = Connection & ConnectionMethods
+
       IPV4_BLACKLIST: Array[IPAddr]
 
       IPV6_BLACKLIST: Array[[IPAddr, IPAddr]]
 
       def self?.unsafe_ip_address?: (IPAddr ipaddr) -> bool
 
-      interface _Options
-        def allowed_schemes: () -> Array[String]
+      def self.extra_options: (ssrfFilterOptions options) -> ssrfFilterOptions
 
-        def extra_unsafe_ranges: () -> Array[IPAddr]?
+      module OptionsMethods : Options
+        attr_reader allowed_schemes: Array[String]
 
-        def safe_private_ranges: () -> Array[IPAddr]?
+        attr_reader extra_unsafe_ranges: Array[IPAddr]?
+
+        attr_reader safe_private_ranges: Array[IPAddr]?
+
+        private
+
+        def option_allowed_schemes: (Array[String] value) -> Array[String]
+
+        def option_extra_unsafe_ranges: (IPAddr | String | Array[IPAddr | String] value) -> Array[IPAddr]
+
+        def option_safe_private_ranges: (IPAddr | String | Array[IPAddr | String] value) -> Array[IPAddr]
       end
 
-      module InstanceMethods
+      module InstanceMethods : Session
       end
 
-      module ConnectionMethods
+      module ConnectionMethods : Connection
         private
 
         def skip_ssrf_filter?: () -> boolish
@@ -32,7 +45,5 @@ module HTTPX
         end
       end
     end
-
-    type sessionSsrf = Session & SsrfFilter::InstanceMethods
   end
 end

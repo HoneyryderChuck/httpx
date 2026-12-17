@@ -16,6 +16,10 @@ module HTTPX
         }
       end
 
+      # error raised when the auth header value could not be generated.
+      class AuthHeaderValueError < Error
+      end
+
       # adds support for the following options:
       #
       # :auth_header_value :: the token to use as a string, or a callable which returns a string when called.
@@ -40,7 +44,7 @@ module HTTPX
         def option_auth_header_expires_at(value)
           unless value.respond_to?(:call)
             value = Float(value)
-            raise TypeError, "must be positive" unless value.positive?
+            raise TypeError, "must be positive" unless value&.positive?
           end
 
           value
@@ -106,8 +110,7 @@ module HTTPX
 
           begin
             auth_header_value = fetch_auth_header_value(request)
-          rescue Error => e
-            # generating the token may involve requests of its own (i.e. oauth).
+          rescue AuthHeaderValueError => e
             response = ErrorResponse.new(request, e)
             request.response = response
             request.emit_response(response)
@@ -130,6 +133,8 @@ module HTTPX
               token
             end
           end
+        rescue StandardError => e
+          raise AuthHeaderValueError, e.message, e.backtrace
         end
 
         def skip_auth_header?
@@ -145,6 +150,7 @@ module HTTPX
         end
 
         def generate_auth_token(request, should_regenerate)
+          # @type ivar @options: authOptions
           return unless (auth_value = @options.auth_header_value)
 
           auth_value = auth_value.call(request, should_regenerate) if dynamic_auth_token?(auth_value)
@@ -205,6 +211,7 @@ module HTTPX
         end
 
         def authorize(auth_value)
+          # @type ivar @options: authOptions
           @auth_header_value = auth_value
           if (auth_type = @options.auth_header_type)
             @auth_header_value = "#{auth_type} #{@auth_header_value}"
@@ -240,7 +247,15 @@ module HTTPX
             auth_error?(response, options) || super
           end
 
+          # inspect the cause for the auth header value and perform assertion there.
+          def retryable_error?(ex, options)
+            return super unless ex.is_a?(AuthHeaderValueError)
+
+            super(ex.cause, options)
+          end
+
           def prepare_to_retry(request, response, retry_after)
+            # @type ivar @options: authRetriesOptions
             super
 
             return if request.auth_skipped?

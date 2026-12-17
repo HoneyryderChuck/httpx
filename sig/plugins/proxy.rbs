@@ -48,16 +48,30 @@ module HTTPX
         def load_authenticator: (String scheme, String username, String password, **untyped) -> _Authenticator
       end
 
+      type proxyOptions = Options & OptionsMethods
+      type proxyConnection = Connection & ConnectionMethods
+
       def self.configure: (singleton(Session)) -> void
 
-      interface _ProxyOptions
-        def proxy: () -> Parameters?
+      def self.subplugins: () -> Hash[Symbol, Module]
+
+      module OptionsMethods : Options
+        attr_reader proxy: Parameters?
+
+        def supported_proxy_protocols: () -> Array[String]?
+
+        private
+
+        def option_proxy: (Parameters | _ToHash[Symbol, untyped] value) -> Parameters
+
+        def option_supported_proxy_protocols: (Array[_ToS] value) -> Array[String]
+
       end
 
-      def self.extra_options: (Options) -> (Options & _ProxyOptions)
+      def self.extra_options: [T] (T & OptionsMethods options) -> T
 
-      module ConnectionMethods
-        @proxy_uri: generic_uri
+      module ConnectionMethods : Connection
+        @proxy_uri: URI::Generic?
 
         private
 
@@ -66,15 +80,30 @@ module HTTPX
         def proxy_connect?: () -> bool
       end
 
-      module InstanceMethods
+      module InstanceMethods : Session
         @proxy_parameters: Parameters?
+
+        # @override
+        def find_connection: (http_uri request_uri, Selector selector, proxyOptions options) -> Connection
 
         private
 
-        def proxy_error?: (Request request, response, Options options) -> bool
+        # @override
+        def fetch_response: (Request request, Selector selector, proxyOptions options) -> response?
+
+        def proxy_error?: (Request request, ErrorResponse response, proxyOptions options) -> bool
+      end
+
+      module ProxyRetries
+        module InstanceMethods : Session, Proxy::InstanceMethods, Retries::InstanceMethods
+          private
+
+          def proxy_error?: (Retries::retriesRequest request, ErrorResponse response, proxyOptions options) -> bool
+
+          # @override
+          def retryable_error?: (_Exception ex, Retries::retriesOptions options) -> boolish
+        end
       end
     end
-
-    type sessionProxy = Session & Proxy::InstanceMethods
   end
 end

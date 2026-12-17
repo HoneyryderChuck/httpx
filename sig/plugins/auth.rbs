@@ -1,27 +1,50 @@
 module HTTPX
   module Plugins
     module Auth
-      type auth_header_value_type = String | ^(?requestAuth request, ?bool should_regenerate) -> string
+      type authOptions = Options & OptionsMethods
+      type authRequest = Request & RequestMethods
 
-      interface _AuthOptions
-        def auth_header_value: () -> auth_header_value_type?
+      def self.subplugins: () -> Hash[Symbol, Module]
 
-        def auth_header_type: () -> String?
+      type auth_header_value_type = String | ^(?authRequest request, ?bool should_regenerate) -> string
 
-        def auth_header_expires_at: () -> (^(requestAuth request) -> _ToF?)?
-
-        def auth_header_expires_in: () -> Float?
+      class AuthHeaderValueError < Error
       end
 
-      module InstanceMethods
+      module OptionsMethods : Options
+        attr_reader auth_header_value: auth_header_value_type?
+
+        attr_reader auth_header_type: String?
+
+        attr_reader auth_header_expires_at: (^(authRequest request) -> _ToF | (Object & _ToF))?
+
+        attr_reader auth_header_expires_in: Float?
+
+        attr_reader generate_auth_value_on_retry: (^(response response) -> boolish)?
+
+        private
+
+        def option_auth_header_value: (auth_header_value_type) -> auth_header_value_type
+
+        def option_auth_header_type: (String) -> String
+
+        def option_auth_header_expires_at: (^(authRequest request) -> _ToF) -> (^(authRequest request) -> _ToF)
+                                         | (Object & _ToF) -> (Object & _ToF)
+
+        def option_auth_header_expires_in: (Object & _ToF) -> Float
+
+        def option_generate_auth_value_on_retry: (^(response response) -> boolish) -> ^(response response) -> boolish
+      end
+
+      module InstanceMethods : Session
         @auth_header_value: String?
         @auth_header_value_mtx: Thread::Mutex
         @auth_header_regenerate: bool
         @auth_header_expires_at: interval?
 
-        def authorization: (?string token, ?auth_header_type: string) ?{ (?requestAuth, ?bool) -> string } -> instance
+        def authorization: (?string token, ?auth_header_type: string) ?{ (?authRequest, ?bool) -> string } -> instance
 
-        def bearer_auth: (?string token) ?{ (requestAuth) -> string } -> instance
+        def bearer_auth: (?string token) ?{ (authRequest) -> string } -> instance
 
         def skip_auth_header: [T] { () -> T } -> T
 
@@ -29,22 +52,25 @@ module HTTPX
 
         private
 
-        def generate_auth_token: (requestAuth request, bool should_regenerate) -> String?
+        # @override
+        def send_request: (authRequest request, Selector selector, ?Options options) ?{ (Connection) -> void } -> void
+
+        def generate_auth_token: (authRequest request, bool should_regenerate) -> String?
 
         def skip_auth_header?: () -> bool
 
-        def fetch_auth_header_value: (requestAuth request) -> String?
+        def fetch_auth_header_value: (authRequest request) -> String?
 
         def try_invalidate_auth_header_value: () -> void
 
-        def set_auth_header_expires_at: (requestAuth request) -> void
+        def set_auth_header_expires_at: (authRequest request) -> void
 
-        def dynamic_auth_token?: (auth_header_value_type auth_header_value) -> boolish
+        def dynamic_auth_token?: (auth_header_value_type? auth_header_value) -> boolish
 
-        def skip_auth_header_store: () -> Hash[sessionAuth, bool]
+        def skip_auth_header_store: () -> Hash[Session, bool]
       end
 
-      module RequestMethods
+      module RequestMethods : Request
         attr_reader auth_token_value: String?
 
         @auth_header_value: String?
@@ -62,18 +88,35 @@ module HTTPX
       end
 
       module AuthRetries
-        module InstanceMethods
+        type authRetriesOptions = Options & Auth::OptionsMethods & Retries::OptionsMethods
+
+        type authRetriesRequest = Request & Auth::RequestMethods & Retries::RequestMethods & Plugins::_WithOptions[authRetriesOptions]
+
+        module InstanceMethods : Session, Auth::InstanceMethods, Retries::InstanceMethods
           private
 
-          def auth_error?: (response response, Options options) -> boolish
+          # @override
+          def retryable_request?: (authRetriesRequest request, Retries::retriesResponse | ErrorResponse response, authRetriesOptions options) -> boolish
 
-          def request_not_fully_sent?: (Retries::retriesRequest request, Retries::retriesResponse response, Retries::retriesOptions options) -> bool
+          # @override
+          def retryable_response?: (Retries::retriesResponse | ErrorResponse response, authRetriesOptions options) -> boolish
+
+          # @override
+          def retryable_error?: (_Exception ex, authRetriesOptions options) -> boolish
+
+          # @override
+          def prepare_to_retry: (authRetriesRequest request, Retries::retriesResponse | ErrorResponse response, interval? retry_after) -> void
+
+          # @override
+          def when_to_retry: (authRetriesRequest request, Retries::retriesResponse | ErrorResponse response, authRetriesOptions options) -> interval?
+
+          # @override
+          def request_not_fully_sent?: (authRetriesRequest request, Retries::retriesResponse | ErrorResponse response, authRetriesOptions options) -> bool
+
+          # @override
+          def auth_error?: (response response, Options & Auth::OptionsMethods options) -> boolish
         end
       end
-
-      type requestAuth = Request & RequestMethods
     end
-
-    type sessionAuth = Session & Auth::InstanceMethods
   end
 end

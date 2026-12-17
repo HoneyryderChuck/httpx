@@ -28,6 +28,36 @@ module Requests
         verify_header(body["headers"], "Authorization", "TOKEN2")
       end
 
+      def test_plugin_auth_header_value_error
+        uri = build_uri("/get")
+
+        [HTTPX::Error.new("no token"), KeyError.new("no token")].each do |error|
+          session = HTTPX.plugin(:auth).authorization { raise error }
+
+          response = session.get(uri)
+          verify_error_response(response, HTTPX::Plugins::Auth::AuthHeaderValueError)
+          assert response.error.cause.equal?(error)
+          assert response.error.message.include?("no token")
+          assert_raises(HTTPX::Plugins::Auth::AuthHeaderValueError) { response.raise_for_status }
+        end
+      end
+
+      def test_plugin_auth_retries_retry_on_header_value_error
+        get_uri = build_uri("/get")
+        calls = 0
+        session = HTTPX.plugin(:retries, max_retries: 2).plugin(:auth).authorization do
+          calls += 1
+          # mock raise retryable error
+          raise HTTPX::ConnectionError, "connection refused" if calls < 3
+
+          "TOKEN"
+        end
+        response = session.get(get_uri)
+        verify_status(response, 200)
+        verify_header(json_body(response)["headers"], "Authorization", "TOKEN")
+        assert calls == 3, "expected 3 attempts to generate the auth header value (was #{calls})"
+      end
+
       def test_plugin_auth_reset_auth_value
         get_uri = build_uri("/get")
         session = HTTPX.plugin(:auth)

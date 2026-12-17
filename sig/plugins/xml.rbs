@@ -24,16 +24,15 @@ module HTTPX
         end
       end
 
-      module InstanceMethods
+      module InstanceMethods : Session
       end
 
-      module ResponseMethods
+      module ResponseMethods : Response
         def xml: () -> Nokogiri::XML::Node
       end
 
       module RequestBodyClassMethods
       end
     end
-    type sessionXML = Session & XML::InstanceMethods
   end
 end

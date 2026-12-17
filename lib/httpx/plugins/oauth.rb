@@ -28,6 +28,9 @@ module HTTPX
         end
       end
 
+      # raised when the token endpoint answers successfully, but without an access token.
+      class TokenResponseError < Error; end
+
       SUPPORTED_GRANT_TYPES = %w[client_credentials refresh_token].freeze
       SUPPORTED_AUTH_METHODS = %w[client_secret_basic client_secret_post].freeze
 
@@ -158,19 +161,22 @@ module HTTPX
           begin
             token_response.raise_for_status
           rescue HTTPError => e
-            @refresh_token = nil if e.response.status == 401 && (grant_type == "refresh_token")
+            if e.response.status == 401 && (grant_type == "refresh_token")
+              # this happens if the refresh token itself expired.
+              @refresh_token = nil
+            end
             raise e
           end
 
-          payload = token_response.json
+          payload = parse_token_response(token_response)
 
           @token_mon.synchronize do
-            @refresh_token = payload.fetch("refresh_token", @refresh_token)
-            if (expires_in = payload["expires_in"])
+            @refresh_token = payload.fetch(:refresh_token, @refresh_token)
+            if (expires_in = payload[:expires_in])
               # the leeway retires the token ahead of its expiry.
               @expires_at = Time.now.to_i + Integer(expires_in) - @token_expiry_leeway
             end
-            @access_token = payload["access_token"]
+            @access_token = payload.fetch(:access_token)
           end
         end
 
@@ -198,6 +204,25 @@ module HTTPX
 
         def refresh_token
           @token_mon.synchronize { @refresh_token }
+        end
+
+        # returns the token response JSON payload, verifies whether it carries a access token.
+        def parse_token_response(token_response)
+          payload = begin
+            token_response.json
+          rescue StandardError => e
+            raise TokenResponseError, "token response is not JSON (#{e.message})"
+          end
+
+          if payload.is_a?(Hash)
+            payload.transform_keys!(&:to_sym)
+
+            access_token = payload[:access_token]
+          end
+
+          raise TokenResponseError, "token response has no access token" unless access_token.is_a?(String) && !access_token.empty?
+
+          payload
         end
 
         # uses +http+ to fetch for the oauth server metadata.
@@ -250,6 +275,7 @@ module HTTPX
         protected :oauth_session
 
         def initialize(*)
+          # @type ivar @options: oauthOptions
           super
 
           @oauth_session = if @options.oauth_options

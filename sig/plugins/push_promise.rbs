@@ -1,14 +1,18 @@
 module HTTPX
   module Plugins
     module PushPromise
-      module ResponseMethods
+      type pushPromiseResponse = Response & ResponseMethods
+
+      def self.extra_options: [T] (T & Options options) -> T 
+
+      module ResponseMethods : Response
         @__pushed: bool?
 
         def pushed?: () -> boolish
         def mark_as_pushed!: () -> void
       end
 
-      module InstanceMethods
+      module InstanceMethods : Session
         @promise_headers: Hash[::HTTP2::Stream, Request]?
         private
 
@@ -17,7 +21,5 @@ module HTTPX
         def __on_promise_response: (Connection::HTTP2, ::HTTP2::Stream, headers_input) -> void
       end
     end
-
-    type sessionPushPromise = Session & PushPromise::InstanceMethods
   end
 end
