@@ -176,6 +176,8 @@ module Requests
 
         # opens the connection.
         verify_status(http.get(build_uri("/get")), 200)
+        # the warmup request may have been hedged as well, if it took longer than hedge_after.
+        http.hedge_connections.clear
 
         response, elapsed = timed do
           http.get(build_uri("/delay/1"))
