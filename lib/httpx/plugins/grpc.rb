@@ -102,13 +102,13 @@ module HTTPX
         end
 
         def option_grpc_deadline(value)
-          raise TypeError, ":grpc_deadline must be positive" unless value.positive?
+          raise TypeError, "must be positive" unless value.positive?
 
           value
         end
 
         def option_call_credentials(value)
-          raise TypeError, ":call_credentials must respond to #call" unless value.respond_to?(:call)
+          raise TypeError, "must respond to #call" unless value.respond_to?(:call)
 
           value
         end

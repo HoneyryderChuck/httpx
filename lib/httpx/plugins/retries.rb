@@ -96,20 +96,20 @@ module HTTPX
             value1 = value1.method(:call) unless value1.respond_to?(:arity)
 
             # allow ->(*) arity as well, which is < 0
-            raise TypeError, "`:retry_after` proc has invalid number of parameters" unless value1.arity.negative? || value1.arity.between?(
+            raise TypeError, "proc has invalid number of parameters" unless value1.arity.negative? || value1.arity.between?(
               1, 2
             )
 
           else
             case value
             when Symbol
-              raise TypeError, "`retry_after`: `#{value}` is not a supported backoff algorithm" unless BACKOFF_ALGORITHMS.include?(value)
+              raise TypeError, "`:#{value}` is not a supported backoff algorithm" unless BACKOFF_ALGORITHMS.include?(value)
 
               value = Retries.method(:"retry_after_#{value}")
 
             else
               value = Float(value)
-              raise TypeError, "`:retry_after` must be positive" unless value.positive?
+              raise TypeError, "must be positive" unless value.positive?
             end
           end
 
@@ -118,14 +118,14 @@ module HTTPX
 
         def option_retry_jitter(value)
           # return early if callable
-          raise TypeError, ":retry_jitter must be callable" unless value.respond_to?(:call)
+          raise TypeError, "must be callable" unless value.respond_to?(:call)
 
           value
         end
 
         def option_max_retries(value)
           num = Integer(value)
-          raise TypeError, ":max_retries must be positive" unless num >= 0
+          raise TypeError, "must be positive" unless num >= 0
 
           num
         end
@@ -135,7 +135,7 @@ module HTTPX
         end
 
         def option_retry_on(value)
-          raise TypeError, ":retry_on must be called with the response" unless value.respond_to?(:call)
+          raise TypeError, "must be called with the response" unless value.respond_to?(:call)
 
           value
         end

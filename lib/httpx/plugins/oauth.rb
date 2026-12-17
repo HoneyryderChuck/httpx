@@ -235,7 +235,7 @@ module HTTPX
           when OAuthSession
             value
           else
-            raise TypeError, ":oauth_session must be a #{OAuthSession}"
+            raise TypeError, "must be a #{OAuthSession}"
           end
         end
 

@@ -166,6 +166,8 @@ module HTTPX
 
     private
 
+    def set_option: (Symbol opt_name, untyped opt_value) -> untyped
+
     module OptionMethodsCache
       # RBS test does not support the method cache pattern
       # def option_integer: (int value) -> maybe_unbounded

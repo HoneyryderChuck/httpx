@@ -54,14 +54,14 @@ module HTTPX
 
         def option_expect_timeout(value)
           seconds = Float(value)
-          raise TypeError, ":expect_timeout must be positive" unless seconds.positive?
+          raise TypeError, "must be positive" unless seconds.positive?
 
           seconds
         end
 
         def option_expect_threshold_size(value)
           bytes = Integer(value)
-          raise TypeError, ":expect_threshold_size must be positive" unless bytes.positive?
+          raise TypeError, "must be positive" unless bytes.positive?
 
           bytes
         end

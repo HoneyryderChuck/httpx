@@ -19,13 +19,13 @@ module HTTPX
             value1 = value1.method(:call) unless value1.respond_to?(:arity)
 
             # allow ->(*) arity as well, which is < 0
-            raise TypeError, "`:hedge_after` proc has invalid number of parameters" unless value1.arity.negative? || value1.arity.between?(
+            raise TypeError, "proc has invalid number of parameters" unless value1.arity.negative? || value1.arity.between?(
               1, 2
             )
 
           else
             value = Float(value)
-            raise TypeError, "`:hedge_after` must be positive" unless value.positive?
+            raise TypeError, "must be positive" unless value.positive?
           end
 
           value

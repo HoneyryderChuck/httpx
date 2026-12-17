@@ -30,14 +30,14 @@ module HTTPX
         private
 
         def option_rate_limit_http_status_codes(value)
-          raise TypeError, "`:rate_limit_http_status_codes` must be a list of status codes" unless value.respond_to?(:map)
+          raise TypeError, "must be a list of status codes" unless value.respond_to?(:map)
 
           value.map { |code| Integer(code) }.freeze
         end
 
         def option_max_retry_after(value)
           value = Float(value)
-          raise TypeError, "`:max_retry_after` must be positive" unless value.positive?
+          raise TypeError, "must be positive" unless value.positive?
 
           value
         end

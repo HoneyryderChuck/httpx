@@ -23,7 +23,7 @@ module HTTPX
         private
 
         def option_upgrade_handlers(value)
-          raise TypeError, ":upgrade_handlers must be a Hash" unless value.is_a?(Hash)
+          raise TypeError, "must be a Hash" unless value.is_a?(Hash)
 
           value
         end

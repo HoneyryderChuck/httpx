@@ -46,7 +46,7 @@ module HTTPX
         private
 
         def option_content_digest_algorithm(value)
-          raise TypeError, ":content_digest_algorithm must be one of 'sha-256', 'sha-512'" unless SUPPORTED_ALGORITHMS.key?(value)
+          raise TypeError, "must be one of 'sha-256', 'sha-512'" unless SUPPORTED_ALGORITHMS.key?(value)
 
           value
         end

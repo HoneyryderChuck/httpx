@@ -54,7 +54,7 @@ module HTTPX::Plugins
                tracer.respond_to?(:finish) &&
                tracer.respond_to?(:reset) &&
                tracer.respond_to?(:enabled?)
-          raise TypeError, "#{tracer} must to respond to `#start(r)`, `#finish` and `#reset` and `#enabled?"
+          raise TypeError, "must respond to `#start(r)`, `#finish`, `#reset` and `#enabled?` (#{tracer} given)"
         end
 
         tracer = Wrapper.new(@tracer, tracer) if @tracer
