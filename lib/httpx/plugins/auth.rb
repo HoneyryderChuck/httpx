@@ -16,6 +16,10 @@ module HTTPX
         }
       end
 
+      # error raised when the auth header value could not be generated.
+      class AuthHeaderValueError < Error
+      end
+
       # adds support for the following options:
       #
       # :auth_header_value :: the token to use as a string, or a callable which returns a string when called.
@@ -106,8 +110,7 @@ module HTTPX
 
           begin
             auth_header_value = fetch_auth_header_value(request)
-          rescue Error => e
-            # generating the token may involve requests of its own (i.e. oauth).
+          rescue AuthHeaderValueError => e
             response = ErrorResponse.new(request, e)
             request.response = response
             request.emit_response(response)
@@ -130,6 +133,8 @@ module HTTPX
               token
             end
           end
+        rescue StandardError => e
+          raise AuthHeaderValueError, e.message, e.backtrace
         end
 
         def skip_auth_header?
@@ -240,6 +245,13 @@ module HTTPX
 
           def retryable_response?(response, options)
             auth_error?(response, options) || super
+          end
+
+          # inspect the cause for the auth header value and perform assertion there.
+          def retryable_error?(ex, options)
+            return super unless ex.is_a?(AuthHeaderValueError)
+
+            super(ex.cause, options)
           end
 
           def prepare_to_retry(request, response, retry_after)

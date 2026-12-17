@@ -8,6 +8,9 @@ module HTTPX
 
       type auth_header_value_type = String | ^(?authRequest request, ?bool should_regenerate) -> string
 
+      class AuthHeaderValueError < Error
+      end
+
       module OptionsMethods : Options
         attr_reader auth_header_value: auth_header_value_type?
 
@@ -97,6 +100,9 @@ module HTTPX
 
           # @override
           def retryable_response?: (Retries::retriesResponse | ErrorResponse response, authRetriesOptions options) -> boolish
+
+          # @override
+          def retryable_error?: (_Exception ex, authRetriesOptions options) -> boolish
 
           # @override
           def prepare_to_retry: (authRetriesRequest request, Retries::retriesResponse | ErrorResponse response, interval? retry_after) -> void
