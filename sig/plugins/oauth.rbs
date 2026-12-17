@@ -16,6 +16,11 @@ module HTTPX
 
       type token_auth_method = "client_secret_basic" | "client_secret_post"
 
+      type token_response = { access_token: String, ?refresh_token: String, ?expires_in: Integer }
+
+      class TokenResponseError < Error
+      end
+
       SUPPORTED_GRANT_TYPES: ::Array[grant_type]
 
       SUPPORTED_AUTH_METHODS: ::Array[token_auth_method]
@@ -63,6 +68,7 @@ module HTTPX
 
         private
 
+        def parse_token_response: (Response token_response) -> token_response
 
         def load: (sessionOAuth http) -> void
       end

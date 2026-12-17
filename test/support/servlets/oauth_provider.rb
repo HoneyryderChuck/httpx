@@ -11,6 +11,7 @@ class OAuthProviderServer < TestServer
     def initialize(_, options)
       @expires_in = options.fetch(:expires_in, 3600)
       @token_requests = options.fetch(:token_requests)
+      @token_response = options[:token_response] # [content type, body] tuple
       super
     end
 
@@ -37,6 +38,11 @@ class OAuthProviderServer < TestServer
       unless user == "CLIENT_ID" && pass == "SECRET"
         res.status = 401
         res.body = JSON.dump({ "error" => "invalid_client" })
+        return
+      end
+
+      if @token_response
+        res["content-type"], res.body = @token_response
         return
       end
 
