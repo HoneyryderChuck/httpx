@@ -18,7 +18,7 @@ module HTTPX
     #
     #   HTTPX.plugin(:h2_proxy).with_proxy(uri: "http://proxy:80").get("https://example.com")
     #
-    # https://gitlab.com/os85/httpx/wikis/Proxy
+    # https://gitlab.com/os85/httpx/wikis/Proxy#http2-proxy
     #
     module H2Proxy
       class << self

@@ -180,6 +180,8 @@ module HTTPX
       # :password :: the password to use when authenticating with the proxy
       # :no_proxy :: A list of hostnames (or regex patterns) for which the proxy should be bypassed
       #              (ex: <tt>["example.com", "localhost", /.*\.google\.com/]</tt>). Can also receive ["*"] as a catch-all.
+      # :protocol: :: the HTTP protocol version to use when connecting to the proxy (ex: "http/1.1", "h2"...).
+      # :ssl: :: a hash of proxy-specific SSL options (to be passed to OpenSSL::SSL::SSLContext#set_params).
       #
       # if you systems setting environment variables like `HTTP_PROXY` or `NO_PROXY` though, you won't need to set
       # most of the above.
