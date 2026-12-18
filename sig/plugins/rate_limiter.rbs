@@ -30,11 +30,15 @@ module HTTPX
         # @override
         def when_to_retry: (Retries::retriesRequest request, Retries::retriesResponse | ErrorResponse response, Retries::retriesOptions options) -> interval?
 
-        def rate_limit_error?: (response response, rateLimiterOptions options) -> bool
+        def rate_limit_error?: (ResponseMethods response, rateLimiterOptions options) -> bool
 
-        def retry_after_exceeded?: (response response, rateLimiterOptions options) -> bool
+        def retry_after_exceeded?: (ResponseMethods response, rateLimiterOptions options) -> bool
 
-        def response_retry_after: (response response) -> interval?
+        def response_retry_after: (ResponseMethods response) -> interval?
+      end
+
+      module ResponseMethods : Response, Retries::ResponseMethods
+        def retry_after: () -> interval?
       end
     end
   end

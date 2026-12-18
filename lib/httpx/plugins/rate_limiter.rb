@@ -47,6 +47,8 @@ module HTTPX
         private
 
         def retryable_response?(response, options)
+          return super unless response.is_a?(Response)
+
           return false if retry_after_exceeded?(response, options)
 
           rate_limit_error?(response, options) || super
@@ -61,17 +63,13 @@ module HTTPX
           !retry_after.nil? && retry_after > max_retry_after
         end
 
-        # the "retry-after" header value from +response+, in seconds (invalid values are ignored).
+        # period after which the response should be retried.
         def response_retry_after(response)
-          return unless response.is_a?(Response)
-
-          retry_after = response.headers["retry-after"]
-
-          retry_after && Utils.parse_retry_after(retry_after)
+          response.retry_after
         end
 
         def rate_limit_error?(response, options)
-          response.is_a?(Response) && options.rate_limit_http_status_codes.include?(response.status)
+          options.rate_limit_http_status_codes.include?(response.status)
         end
 
         # Servers send the "Retry-After" header field to indicate how long the
@@ -84,6 +82,15 @@ module HTTPX
         #
         def when_to_retry(_, response, *)
           response_retry_after(response) || super
+        end
+      end
+
+      module ResponseMethods
+        # the "retry-after" header value from +response+, in seconds (invalid values are ignored).
+        def retry_after
+          retry_after = @headers["retry-after"]
+
+          retry_after && Utils.parse_retry_after(retry_after)
         end
       end
     end
