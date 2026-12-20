@@ -205,6 +205,46 @@ module Requests
         assert body["headers"].key?("Authorization")
       end
 
+      def test_plugin_follow_redirects_auth_plugin_credentials_only_to_same_origin
+        return if tls?
+
+        start_test_servlet(CookieRedirectorServer) do |server|
+          a = server.origin.to_s
+          b = server.localhost_origin
+          redirect = CookieRedirectorServer.method(:redirect_uri)
+
+          session = HTTPX.plugin(:follow_redirects).plugin(:auth).bearer_auth("SECRET")
+
+          # same origin cookie
+          echo = json_body(session.get(redirect[a, "#{a}/echo"]))
+          assert echo["authorization"] == "Bearer SECRET"
+
+          # different origin cookie
+          echo = json_body(session.get(redirect[a, "#{b}/echo"]))
+          assert echo["authorization"].nil?
+
+          # different origin cookie and back to same origin, headers should be gone after leaving
+          echo = json_body(session.get(redirect[a, redirect[b, "#{a}/echo"]]))
+          assert echo["authorization"].nil?
+
+          # different origin cookie, allowed to go
+          echo = json_body(session.with(allow_auth_to_other_origins: true).get(redirect[a, "#{b}/echo"]))
+          assert echo["authorization"] == "Bearer SECRET"
+
+          basic_session = HTTPX.plugin(:follow_redirects).plugin(:basic_auth).basic_auth("user", "pass")
+
+          # different origin authorization header
+          echo = json_body(basic_session.get(redirect[a, "#{b}/echo"]))
+          assert echo["authorization"].nil?
+
+          hop = 0
+          dyn_session = HTTPX.plugin(:follow_redirects).plugin(:auth).authorization { (hop += 1) == 1 ? nil : "Bearer HOP#{hop}" }
+          # same origin authorization header
+          echo = json_body(dyn_session.get(redirect[a, redirect[a, "#{a}/echo"]]))
+          assert echo["authorization"] == "Bearer HOP2"
+        end
+      end
+
       def test_plugin_follow_redirects_redirect_on
         session = HTTPX.plugin(:follow_redirects).with(redirect_on: ->(location_uri) { !location_uri.path.end_with?("1") })
         redirect_response = session.get(max_redirect_uri(3))

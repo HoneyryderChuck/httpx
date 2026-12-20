@@ -73,6 +73,8 @@ module HTTPX
       module RequestMethods : Request
         attr_reader auth_token_value: String?
 
+        attr_reader auth_header_value: String?
+
         @auth_header_value: String?
         @auth_skipped: bool
 
@@ -115,6 +117,21 @@ module HTTPX
 
           # @override
           def auth_error?: (response response, Options & Auth::OptionsMethods options) -> boolish
+        end
+      end
+      module FollowRedirectsAuth
+        type authFollowRedirectsOptions = Options & Auth::OptionsMethods & FollowRedirects::OptionsMethods
+
+        type authFollowRedirectsRequest = Request & Auth::RequestMethods & FollowRedirects::RequestMethods & Plugins::_WithOptions[authFollowRedirectsOptions]
+
+        module InstanceMethods
+          private
+
+          def redirect_request_headers: (authFollowRedirectsRequest request, String redirect_uri, authFollowRedirectsOptions options) -> Headers
+        end
+
+        module RequestMethods : Request, Auth::RequestMethods, FollowRedirects::RequestMethods
+          def skip_same_origin_headers!: () -> void
         end
       end
     end

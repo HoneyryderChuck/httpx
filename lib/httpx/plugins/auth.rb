@@ -13,6 +13,7 @@ module HTTPX
       def self.subplugins
         {
           retries: AuthRetries,
+          follow_redirects: FollowRedirectsAuth,
         }
       end
 
@@ -181,7 +182,7 @@ module HTTPX
       end
 
       module RequestMethods
-        attr_reader :auth_token_value
+        attr_reader :auth_token_value, :auth_header_value
 
         def initialize(*)
           super
@@ -293,6 +294,31 @@ module HTTPX
 
           def auth_error?(response, options)
             response.is_a?(Response) && response.status == 401 && dynamic_auth_token?(options.auth_header_value)
+          end
+        end
+      end
+
+      module FollowRedirectsAuth
+        module InstanceMethods
+          private
+
+          def redirect_request_headers(request, _, _)
+            super.tap do |headers|
+              if (auth_value = request.auth_header_value) && headers.key?("authorization")
+                auth_headers = headers.get("authorization")
+                auth_headers.delete(auth_value)
+                headers.delete("authorization") if auth_headers.empty?
+              end
+            end
+          end
+        end
+
+        module RequestMethods
+          protected
+
+          def skip_same_origin_headers!
+            super
+            skip_auth!
           end
         end
       end

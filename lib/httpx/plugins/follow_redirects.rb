@@ -241,10 +241,7 @@ module HTTPX
           req.on_response_arrived = @on_response_arrived
           @response = nil
 
-          return unless req.left_origin? && !req.options.allow_auth_to_other_origins
-
-          req.headers.delete("authorization")
-          req.headers.delete("cookie")
+          req.skip_same_origin_headers! if req.left_origin? && !req.options.allow_auth_to_other_origins
         end
 
         def response
@@ -273,6 +270,11 @@ module HTTPX
         protected
 
         attr_writer :left_origin
+
+        def skip_same_origin_headers!
+          @headers.delete("authorization")
+          @headers.delete("cookie")
+        end
       end
 
       module ConnectionMethods
