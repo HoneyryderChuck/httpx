@@ -41,6 +41,9 @@ module HTTPX
     # The HTTP protocol version used to fetch the response.
     attr_reader :version
 
+    # returns the response content length as advertised in the HTTP Content-Length header value.
+    attr_reader :content_length
+
     # returns the response body buffered in a string.
     def_delegator :@body, :to_s
 
@@ -69,6 +72,10 @@ module HTTPX
       @body = @options.response_body_class.new(self, @options)
       @finished = complete?
       @callbacks = @content_type = @content_length = nil
+
+      return unless @headers.key?("content-length")
+
+      @content_length = Integer(@headers["content-length"], exception: false)
     end
 
     # dupped initialization
@@ -102,13 +109,6 @@ module HTTPX
     #   response.content_type.mime_type #=> "text/plain"
     def content_type
       @content_type ||= ContentType.new(@headers["content-type"])
-    end
-
-    # returns the response content length as advertised in the HTTP Content-Length header value.
-    def content_length
-      return @content_length if defined?(@content_length)
-
-      @content_length = @headers["content-length"]&.to_i
     end
 
     # returns whether the response has been fully fetched.

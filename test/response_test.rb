@@ -27,6 +27,17 @@ class ResponseTest < Minitest::Test
     assert resource.headers.is_a?(Headers), "headers should have been coerced"
   end
 
+  def test_response_content_length
+    r1 = Response.new(request, 200, "2.0", {})
+    assert r1.content_length.nil?, "unexpected content_length (#{r1.content_length})"
+    r2 = Response.new(request, 200, "2.0", { "content-length" => "2" })
+    assert r2.content_length == 2, "unexpected content_length (#{r1.content_length})"
+    r3 = Response.new(request, 200, "2.0", { "content-length" => "a" })
+    assert r3.content_length.nil?, "unexpected content_length (#{r1.content_length})"
+    r4 = Response.new(request, 200, "2.0", { "content-length" => "" })
+    assert r4.content_length.nil?, "unexpected content_length (#{r1.content_length})"
+  end
+
   def test_response_body_write
     assert resource.body.empty?, "body should be empty after init"
     resource << "data"

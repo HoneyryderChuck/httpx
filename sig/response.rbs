@@ -23,11 +23,11 @@ module HTTPX
     attr_reader headers: Headers
     attr_reader body: Body
     attr_reader version: String
+    attr_reader content_length: Integer?
 
     @options: Options
     @request: Request
     @content_type: ContentType
-    @content_length: Integer?
     @finished: bool
 
     def copy_to: (_ToPath | _Writer destination) -> void
@@ -43,8 +43,6 @@ module HTTPX
     def bodyless?: () -> bool
 
     def content_type: () -> ContentType
-
-    def content_length: () -> Integer?
 
     def complete?: () -> bool
 
