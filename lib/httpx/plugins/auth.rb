@@ -302,7 +302,7 @@ module HTTPX
         module InstanceMethods
           private
 
-          def redirect_request_headers(request, _, _)
+          def redirect_request_headers(request, _redirect_uri, _options)
             super.tap do |headers|
               if (auth_value = request.auth_header_value) && headers.key?("authorization")
                 auth_headers = headers.get("authorization")
