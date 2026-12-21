@@ -127,7 +127,7 @@ module HTTPX
         module InstanceMethods
           private
 
-          def redirect_request_headers: (authFollowRedirectsRequest request, String redirect_uri, authFollowRedirectsOptions options) -> Headers
+          def redirect_request_headers: (authFollowRedirectsRequest request, http_uri redirect_uri, authFollowRedirectsOptions options) -> Headers
         end
 
         module RequestMethods : Request, Auth::RequestMethods, FollowRedirects::RequestMethods
