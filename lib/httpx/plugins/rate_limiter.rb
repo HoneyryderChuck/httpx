@@ -81,6 +81,8 @@ module HTTPX
         # the redirected request.
         #
         def when_to_retry(_, response, *)
+          return super unless response.is_a?(Response)
+
           response_retry_after(response) || super
         end
       end

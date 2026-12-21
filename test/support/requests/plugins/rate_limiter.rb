@@ -27,6 +27,19 @@ module Requests
         verify_rated_responses(rate_limiter_session, 503)
       end
 
+      def test_plugin_rate_limiter_retries_error_response
+        rate_limiter_session = HTTPX.plugin(RequestInspector)
+                                    .plugin(:rate_limiter, max_retries: 1)
+                                    .with(timeout: { request_timeout: 1 })
+
+        uri = build_uri("/delay/10")
+
+        # errors remain retried as per the retries plugin rules.
+        response = rate_limiter_session.get(uri)
+        verify_error_response(response, HTTPX::RequestTimeoutError)
+        assert rate_limiter_session.calls == 1, "expected the request to have been retried once"
+      end
+
       def test_plugin_rate_limiter_retry_after_integer
         rate_limiter_session = HTTPX.plugin(RequestInspector)
                                     .plugin(SessionWithMockResponse, mock_status: 429, mock_headers: { "retry-after" => "2" })
