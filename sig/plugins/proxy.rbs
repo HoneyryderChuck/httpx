@@ -39,6 +39,8 @@ module HTTPX
 
         def ==: (untyped) -> bool
 
+        attr_reader uris: Array[URI::Generic | String]
+
         private
 
         def initialize: (?ssl: Hash[Symbol, untyped], ?uri: generic_uri | Array[generic_uri], ?ns: Integer, ?scheme: String?, ?username: String?, ?password: String?, ?no_proxy: Array[generic_uri] | generic_uri | nil, ?proxy: String, **untyped) -> void

@@ -129,7 +129,11 @@ module HTTPX
             @uri == other.uri &&
               @username == other.username &&
               @password == other.password &&
-              @scheme == other.scheme
+              @scheme == other.scheme &&
+              @protocol == other.protocol &&
+              @ssl == other.ssl &&
+              @no_proxy == other.no_proxy &&
+              @uris == other.uris
           when URI::Generic, String
             proxy_uri = @uri.dup
             proxy_uri.user = @username
@@ -140,6 +144,10 @@ module HTTPX
             super
           end
         end
+
+        protected
+
+        attr_reader :uris
 
         private
 
