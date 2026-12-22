@@ -33,6 +33,11 @@ variables:
     matrix:
       - RUBYOPT: ["", "--yjit"]
 
+.zjit_matrix: &zjit_matrix
+  parallel:
+    matrix:
+      - RUBYOPT: ["", "--zjit"]
+
 # Cache gems in between builds
 cache:
   key: "$CI_JOB_NAME-$CI_COMMIT_REF_SLUG"
@@ -114,6 +119,12 @@ test ruby 4/0:
   <<: *yjit_matrix
   script:
     ./spec.sh ruby 4.0 tests
+test ruby 4/1:
+  <<: *test_settings
+  <<: *zjit_matrix
+  script:
+    ./spec.sh ruby 4.1 tests
+  allow_failure: true
 test truffleruby:
   <<: *test_settings
   script:
