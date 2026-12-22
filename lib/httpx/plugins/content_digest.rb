@@ -55,7 +55,7 @@ module HTTPX
           value
         end
 
-        def option_validate_content_digest(value)
+        def request_option_validate_content_digest(value)
           value
         end
       end

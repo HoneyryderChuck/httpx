@@ -34,15 +34,15 @@ module HTTPX
       #                                  when the request is retried (this option will only work if the session also loads the
       #                                  <tt>:retries</tt> plugin).
       module OptionsMethods
-        def option_auth_header_value(value)
+        def request_option_auth_header_value(value)
           value
         end
 
-        def option_auth_header_type(value)
+        def request_option_auth_header_type(value)
           value
         end
 
-        def option_auth_header_expires_at(value)
+        def request_option_auth_header_expires_at(value)
           unless value.respond_to?(:call)
             value = Float(value)
             raise TypeError, "must be positive" unless value&.positive?
@@ -51,7 +51,7 @@ module HTTPX
           value
         end
 
-        def option_auth_header_expires_in(value)
+        def request_option_auth_header_expires_in(value)
           value = Float(value)
           raise TypeError, "must be positive" unless value.positive?
 

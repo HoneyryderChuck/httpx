@@ -54,7 +54,7 @@ module HTTPX
       module OptionsMethods
         private
 
-        def option_supported_vary_headers(value)
+        def request_option_supported_vary_headers(value)
           Array(value).sort
         end
       end

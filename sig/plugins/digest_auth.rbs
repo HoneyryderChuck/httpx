@@ -9,7 +9,7 @@ module HTTPX
 
         private
 
-        def option_digest: (Authentication::Digest) -> Authentication::Digest
+        def request_option_digest: (Authentication::Digest) -> Authentication::Digest
       end
 
       def self.extra_options: [T] (T & OptionsMethods options) -> T

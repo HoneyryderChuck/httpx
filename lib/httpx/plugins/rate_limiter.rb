@@ -29,13 +29,13 @@ module HTTPX
       module OptionsMethods
         private
 
-        def option_rate_limit_http_status_codes(value)
+        def request_option_rate_limit_http_status_codes(value)
           raise TypeError, "must be a list of status codes" unless value.respond_to?(:map)
 
           value.map { |code| Integer(code) }.freeze
         end
 
-        def option_max_retry_after(value)
+        def request_option_max_retry_after(value)
           value = Float(value)
           raise TypeError, "must be positive" unless value.positive?
 

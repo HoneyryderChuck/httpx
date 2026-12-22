@@ -17,7 +17,6 @@ module HTTPX
     SET_TEMPORARY_NAME: ^(Class klass, ?Module pl) -> void
 
     DEFAULT_OPTIONS: Hash[Symbol, untyped]
-    REQUEST_BODY_IVARS: Array[Symbol]
     RESOLVER_IVARS: Array[Symbol]
     RESOLVER_TYPES: Array[Symbol]
     USER_AGENT: String
@@ -29,6 +28,10 @@ module HTTPX
     def self.new: (?options) -> instance
 
     attr_reader self.options_names: Set[Symbol]
+
+    attr_reader self.request_options_names: Set[Symbol]
+
+    attr_reader self.connection_options_names: Set[Symbol]
 
     # headers
     attr_reader uri: URI?

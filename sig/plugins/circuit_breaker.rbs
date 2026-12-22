@@ -69,7 +69,7 @@ module HTTPX
 
         def option_circuit_breaker_half_open_drip_rate: (_ToF value) -> Float
 
-        def option_circuit_breaker_break_on: (^(Response) -> boolish) -> (^(Response) -> boolish)
+        def request_option_circuit_breaker_break_on: (^(Response) -> boolish) -> (^(Response) -> boolish)
       end
 
       def self.load_dependencies: (singleton(Session)) -> void

@@ -22,7 +22,7 @@ module HTTPX
 
         def merge_cookie_in_jar: (Array[String] cookies, Jar jar) -> void
 
-        def option_cookies: (jar?) -> Jar
+        def request_option_cookies: (jar?) -> Jar
       end
 
       def self.extra_options: [T] (T & cookiesOptions options) -> T

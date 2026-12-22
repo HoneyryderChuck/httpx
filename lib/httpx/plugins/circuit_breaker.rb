@@ -137,7 +137,7 @@ module HTTPX
           ratio
         end
 
-        def option_circuit_breaker_break_on(value)
+        def request_option_circuit_breaker_break_on(value)
           raise TypeError, "must be called with the response" unless value.respond_to?(:call)
 
           value

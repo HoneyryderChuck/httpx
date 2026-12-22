@@ -90,7 +90,7 @@ module HTTPX
       module OptionsMethods
         private
 
-        def option_retry_after(value)
+        def request_option_retry_after(value)
           if value.respond_to?(:call)
             value1 = value
             value1 = value1.method(:call) unless value1.respond_to?(:arity)
@@ -116,25 +116,25 @@ module HTTPX
           value
         end
 
-        def option_retry_jitter(value)
+        def request_option_retry_jitter(value)
           # return early if callable
           raise TypeError, "must be callable" unless value.respond_to?(:call)
 
           value
         end
 
-        def option_max_retries(value)
+        def request_option_max_retries(value)
           num = Integer(value)
           raise TypeError, "must be positive" unless num >= 0
 
           num
         end
 
-        def option_retry_change_requests(v)
+        def request_option_retry_change_requests(v)
           v
         end
 
-        def option_retry_on(value)
+        def request_option_retry_on(value)
           raise TypeError, "must be called with the response" unless value.respond_to?(:call)
 
           value

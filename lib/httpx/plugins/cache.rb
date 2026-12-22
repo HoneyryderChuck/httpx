@@ -53,55 +53,55 @@ module HTTPX
       module OptionsMethods
         private
 
-        def option_cache_key(v)
+        def request_option_cache_key(v)
           raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
-        def option_cacheable_request(v)
+        def request_option_cacheable_request(v)
           raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
-        def option_cacheable_response(v)
+        def request_option_cacheable_response(v)
           raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
-        def option_valid_cached_response(v)
+        def request_option_valid_cached_response(v)
           raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
-        def option_on_cache_hit(v)
+        def request_option_on_cache_hit(v)
           raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
-        def option_on_cache_miss(v)
+        def request_option_on_cache_miss(v)
           raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
-        def option_on_cache_set(v)
+        def request_option_on_cache_set(v)
           raise TypeError, "must be a callable" unless v.respond_to?(:call)
 
           v
         end
 
-        def option_cache_ttl(value)
+        def request_option_cache_ttl(value)
           raise TypeError, "must be a non-negative number" unless value.is_a?(Numeric) && !value.negative?
 
           Float(value)
         end
 
-        def option_response_cache_store(value)
+        def request_option_response_cache_store(value)
           case value
           when :store
             Store.new

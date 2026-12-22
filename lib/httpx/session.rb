@@ -553,6 +553,8 @@ module HTTPX
             # moreover, and because #method_added does not get triggered on mixin include,
             # the callback is also forcefully manually called here.
             opts.options_class.instance_variable_set(:@options_names, opts.options_class.options_names.dup)
+            opts.options_class.instance_variable_set(:@request_options_names, opts.options_class.request_options_names.dup)
+            opts.options_class.instance_variable_set(:@connection_options_names, opts.options_class.connection_options_names.dup)
             (pl::OptionsMethods.instance_methods + pl::OptionsMethods.private_instance_methods - Object.instance_methods).each do |meth|
               opts.options_class.method_added(meth)
             end

@@ -122,6 +122,26 @@ module Requests
         assert request.options.response_cache_store.get(request).nil?
       end
 
+      def test_plugin_cache_per_request_options_reuse_connection
+        uri = build_uri("/get")
+        session = HTTPX.plugin(SessionWithPool).plugin(:persistent).plugin(:cache)
+
+        3.times do |i|
+          response = session.get(
+            uri,
+            cache_key: ->(_) { "per-request-#{i}" },
+            cacheable_request: ->(_) { true },
+            cacheable_response: ->(_, res) { res.status == 200 },
+            on_cache_miss: ->(_) {},
+          )
+          verify_status(response, 200)
+        end
+
+        assert session.pool.connections.size == 1, "requests with different cache options should share a connection"
+      ensure
+        session&.close
+      end
+
       private
 
       def new_cache_client(cache_ttl:)

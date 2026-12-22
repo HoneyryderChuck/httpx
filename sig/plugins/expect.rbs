@@ -40,9 +40,9 @@ module HTTPX
 
         private
 
-        def option_expect_timeout: (_ToF value) -> Float
+        def request_option_expect_timeout: (_ToF value) -> Float
 
-        def option_expect_threshold_size: (_ToI value) -> Integer
+        def request_option_expect_threshold_size: (_ToI value) -> Integer
       end
     end
   end

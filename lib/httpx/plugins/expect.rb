@@ -52,14 +52,14 @@ module HTTPX
       module OptionsMethods
         private
 
-        def option_expect_timeout(value)
+        def request_option_expect_timeout(value)
           seconds = Float(value)
           raise TypeError, "must be positive" unless seconds.positive?
 
           seconds
         end
 
-        def option_expect_threshold_size(value)
+        def request_option_expect_threshold_size(value)
           bytes = Integer(value)
           raise TypeError, "must be positive" unless bytes.positive?
 
