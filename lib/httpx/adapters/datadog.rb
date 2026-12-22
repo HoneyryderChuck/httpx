@@ -69,7 +69,11 @@ module Datadog::Tracing
 
           def finish_span(response, span)
             if response.is_a?(::HTTPX::ErrorResponse)
-              span.set_error(response.error)
+              error = response.error
+              # an aborted request error reports the exception which interrupted it.
+              error = error.cause if error.is_a?(::HTTPX::RequestAbortedError) && error.cause
+
+              span.set_error(error)
             else
               span.set_tag(TAG_STATUS_CODE, response.status.to_s)
 

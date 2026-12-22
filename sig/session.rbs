@@ -68,7 +68,7 @@ module HTTPX
 
     def send_requests: (*Request) -> Array[response]
 
-    def abort_request: (Request request) -> void
+    def abort_request: (Request request, Exception? error) -> void
 
     def receive_requests: (Array[Request] requests, Selector selector) -> Array[response]
 

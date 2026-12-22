@@ -66,7 +66,11 @@ class AbandonedRequestTest < Minitest::Test
     start_test_servlet(SlowBodyServer) do |server|
       session = HTTPX.plugin(:persistent).plugin(:stream).with(timeout: { request_timeout: 3 })
 
-      session.get("#{server.origin}/slow", stream: true).each { break } # rubocop:disable Lint/UnreachableLoop
+      stream = session.get("#{server.origin}/slow", stream: true)
+      stream.each { break } # rubocop:disable Lint/UnreachableLoop
+
+      verify_error_response(stream.request.response, HTTPX::RequestAbortedError)
+      assert stream.request.response.error.cause.nil?
 
       verify_fresh_connection(session, server)
     ensure
@@ -78,9 +82,13 @@ class AbandonedRequestTest < Minitest::Test
     start_test_servlet(SlowBodyServer) do |server|
       session = HTTPX.plugin(:persistent).plugin(:stream).with(timeout: { request_timeout: 3 })
 
+      stream = session.get("#{server.origin}/slow", stream: true)
       assert_raises(ArgumentError) do
-        session.get("#{server.origin}/slow", stream: true).each { raise ArgumentError } # rubocop:disable Lint/UnreachableLoop
+        stream.each { raise ArgumentError } # rubocop:disable Lint/UnreachableLoop
       end
+
+      verify_error_response(stream.request.response, HTTPX::RequestAbortedError)
+      assert stream.request.response.error.cause.is_a?(ArgumentError)
 
       verify_fresh_connection(session, server)
     ensure

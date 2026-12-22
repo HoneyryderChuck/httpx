@@ -36,13 +36,13 @@ module HTTPX
       module InstanceMethods : Session
         def max_redirects: (_ToI) -> instance
 
-        # @override 
+        # @override
         def build_request: (verb verb, generic_uri uri, ?request_params params, ?Options options) -> followRedirectsRequest
 
         private
 
         # @override
-        def abort_request: (followRedirectsRequest request) -> void
+        def abort_request: (followRedirectsRequest request, Exception? error) -> void
 
         # @override
         def fetch_response: (followRedirectsRequest request, Selector selector, followRedirectsOptions options) -> response?
@@ -75,7 +75,7 @@ module HTTPX
       module ConnectionMethods : Connection
         private
 
-        # @override 
+        # @override
         def set_request_request_timeout: (followRedirectsRequest request) -> void
       end
     end

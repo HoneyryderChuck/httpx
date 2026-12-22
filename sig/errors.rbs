@@ -9,6 +9,9 @@ module HTTPX
   end
 
   class RequestAbortedError < ConnectionError
+    @cause: Exception?
+
+    def initialize: (String message, Exception? error) -> void
   end
 
   class TimeoutError < Error
