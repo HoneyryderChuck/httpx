@@ -69,8 +69,8 @@ module HTTPX
         private
 
         # the request inflight is the last of the redirect chain.
-        def abort_request(request)
-          super(request.redirect_request)
+        def abort_request(request, error)
+          super(request.redirect_request, error)
         end
 
         def fetch_response(request, selector, options)

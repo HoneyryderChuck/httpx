@@ -92,6 +92,21 @@ class DatadogTest < Minitest::Test
     verify_instrumented_request(nil, verb: "GET", uri: uri, error: "HTTPX::NativeResolveError")
   end
 
+  def test_datadog_aborted_request_reports_interrupting_error
+    set_datadog
+    uri = URI(build_uri("/drip?duration=2&numbytes=2", "http://#{httpbin}"))
+
+    assert_raises(ArgumentError) do
+      HTTPX.plugin(:stream).get(uri, stream: true).each { raise ArgumentError, "interrupted" } # rubocop:disable Lint/UnreachableLoop
+    end
+
+    assert !fetch_spans.empty?, "expected to have spans"
+    span = fetch_spans.first
+    assert span.get_tag("error.type") == "ArgumentError"
+    assert span.get_tag(ERROR_TAG) == "interrupted"
+    assert span.status == 1
+  end
+
   def test_datadog_host_config
     uri = URI(build_uri("/get", "http://#{httpbin}"))
     set_datadog(describe: /#{uri.host}/) do |http|

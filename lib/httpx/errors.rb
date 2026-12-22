@@ -9,7 +9,17 @@ module HTTPX
   class ConnectionError < Error; end
 
   # Error used when a request is abandoned before its response is complete, due to an exception.
-  class RequestAbortedError < ConnectionError; end
+  class RequestAbortedError < ConnectionError
+    def initialize(message, cause)
+      super(message)
+      @cause = cause
+      set_backtrace(cause.backtrace) if cause&.backtrace
+    end
+
+    def cause
+      @cause || super
+    end
+  end
 
   # Error raised when there was a timeout. Its subclasses allow for finer-grained
   # control of which timeout happened.
