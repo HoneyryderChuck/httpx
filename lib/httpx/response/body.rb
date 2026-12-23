@@ -205,8 +205,8 @@ module HTTPX
 
     # passes the +chunk+ through all inflaters to decode it. +max_bytesize+ is the remaining body size budget:
     # inflaters stop inflating once their output exceeds it (what they return is then bigger than the budget,
-    # but not by orders of magnitude), and the chunk is rejected. Unlimited by default.
-    def decode_chunk(chunk, max_bytesize = Float::INFINITY)
+    # but not by orders of magnitude), and the chunk is rejected. Pass <tt>Float::INFINITY</tt> for no limit.
+    def decode_chunk(chunk, max_bytesize)
       # each stage of a multi-encoding chain gets the remaining budget
       @inflaters.reverse_each do |inflater|
         chunk = inflater.call(chunk, max_bytesize)

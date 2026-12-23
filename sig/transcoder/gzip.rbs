@@ -18,6 +18,8 @@ module HTTPX
       class Inflater
         INPUT_SLICE_SIZE: Integer
 
+        INFLATE_BUFFER_KEYWORD: bool
+
         @inflater: Zlib::Inflate
         @bytesize: Integer | Float
 

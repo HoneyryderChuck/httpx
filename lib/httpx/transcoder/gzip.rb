@@ -49,6 +49,9 @@ module HTTPX
         # format can't expand data more than ~1032:1, which bounds the output of each slice.
         INPUT_SLICE_SIZE = 256
 
+        # Zlib::Inflate#inflate only accepts the :buffer keyword since zlib 2.0.0 (ruby 3.0).
+        INFLATE_BUFFER_KEYWORD = Gem::Version.new(Zlib::VERSION) >= Gem::Version.new("2.0.0")
+
         def initialize(bytesize)
           @inflater = Zlib::Inflate.new(Zlib::MAX_WBITS + 32)
           @bytesize = bytesize
@@ -61,9 +64,12 @@ module HTTPX
             buffer = @inflater.inflate(chunk)
           else
             buffer = "".b
+            slice_buffer = INFLATE_BUFFER_KEYWORD ? "".b : nil
             offset = 0
             while offset < chunk.bytesize
-              buffer << @inflater.inflate(chunk.byteslice(offset, INPUT_SLICE_SIZE))
+              slice = chunk.byteslice(offset, INPUT_SLICE_SIZE)
+              # +buffer:+ replaces the contents of the given string, so it's reused for every slice.
+              buffer << (slice_buffer ? @inflater.inflate(slice, buffer: slice_buffer) : @inflater.inflate(slice))
               # no point in finishing a stream which was cut short
               return buffer if buffer.bytesize > max_bytesize
 
