@@ -5,31 +5,24 @@ require_relative "test_helper"
 # the system resolver closes itself once the connections it was resolving are done, and the same instance
 # is then used again for the next connection (other origins, redirects, alt-svc...).
 class ResolverSystemReuseTest < Minitest::Test
+  include ResponseHelpers
+
   DUAL_STACK = [Socket::AF_INET6, Socket::AF_INET].freeze
-
-  def setup
-    @servers = []
-    @acceptors = []
-  end
-
-  def teardown
-    @servers.each(&:close)
-    @acceptors.each do |acceptor|
-      acceptor.join(1) || acceptor.kill
-    end
-  end
+  # closing after each response keeps persistent sessions from reusing a connection the server already dropped.
+  RESPONSE = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
 
   # 127.0.0.1 has no AF_INET6 answer, the query for that family is never answered.
   def test_system_resolver_resolves_origins_requested_together
-    port1 = start_server("127.0.0.1")
-    port2 = start_server("127.0.0.1")
+    start_test_servlet(CannedResponseServer, "127.0.0.1", RESPONSE) do |server1|
+      start_test_servlet(CannedResponseServer, "127.0.0.1", RESPONSE) do |server2|
+        responses = session.get("#{server1.origin}/", "#{server2.origin}/")
 
-    responses = session.get("http://127.0.0.1:#{port1}/", "http://127.0.0.1:#{port2}/")
+        responses.each do |response|
+          raise response.error if response.is_a?(HTTPX::ErrorResponse)
 
-    responses.each do |response|
-      raise response.error if response.is_a?(HTTPX::ErrorResponse)
-
-      assert_equal 200, response.status
+          assert_equal 200, response.status
+        end
+      end
     end
   end
 
@@ -37,19 +30,22 @@ class ResolverSystemReuseTest < Minitest::Test
   # for one only; the family with no answer must not hold back the resolutions which follow.
   def test_system_resolver_resolves_origins_requested_in_sequence
     skip "localhost does not resolve to both ip families" unless localhost_dual_stack?
+    skip_unless_bindable("::")
 
-    port1 = start_server("::")
-    port2 = start_server("::")
-    skip "a '::' bind does not accept ipv4 connections" unless accepts_ipv4?(port1)
+    start_test_servlet(CannedResponseServer, "::", RESPONSE) do |server1|
+      start_test_servlet(CannedResponseServer, "::", RESPONSE) do |server2|
+        skip "a '::' bind does not accept ipv4 connections" unless accepts_ipv4?(server1.port)
 
-    http = session.plugin(:persistent)
+        http = session.plugin(:persistent)
 
-    [["localhost", port1], ["127.0.0.1", port2], ["localhost", port1], ["127.0.0.1", port2]].each do |host, port|
-      response = http.get("http://#{host}:#{port}/")
+        [["localhost", server1], ["127.0.0.1", server2], ["localhost", server1], ["127.0.0.1", server2]].each do |host, server|
+          response = http.get("http://#{host}:#{server.port}/")
 
-      raise response.error if response.is_a?(HTTPX::ErrorResponse)
+          raise response.error if response.is_a?(HTTPX::ErrorResponse)
 
-      assert_equal 200, response.status
+          assert_equal 200, response.status
+        end
+      end
     end
   end
 
@@ -148,29 +144,9 @@ class ResolverSystemReuseTest < Minitest::Test
                timeout: { request_timeout: 2 })
   end
 
-  # starts a loopback http/1.1 server, returns its port.
-  def start_server(host)
-    server = begin
-      TCPServer.new(host, 0)
-    rescue SystemCallError, SocketError
-      skip "#{host} is not available"
-    end
-    @servers << server
-    @acceptors << Thread.start do
-      loop do
-        Thread.start(server.accept) do |sock|
-          nil while (line = sock.gets) && line != "\r\n"
-          # closing after each response keeps persistent sessions from reusing a connection the server already dropped.
-          sock.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok")
-        rescue SystemCallError, IOError
-          nil
-        ensure
-          sock.close
-        end
-      end
-    rescue IOError
-      nil
-    end
-    server.addr[1]
+  def skip_unless_bindable(host)
+    TCPServer.new(host, 0).close
+  rescue SystemCallError, SocketError
+    skip "#{host} is not available"
   end
 end

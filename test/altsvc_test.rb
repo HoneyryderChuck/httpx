@@ -3,19 +3,8 @@
 require_relative "test_helper"
 
 class AltSvcTest < Minitest::Test
+  include ResponseHelpers
   include HTTPX
-
-  def setup
-    @servers = []
-    @acceptors = []
-  end
-
-  def teardown
-    @servers.each(&:close)
-    @acceptors.each do |acceptor|
-      acceptor.join(1) || acceptor.kill
-    end
-  end
 
   def test_altsvc_cache
     assert AltSvc.cached_altsvc("http://www.example-altsvc-cache.com").empty?
@@ -107,44 +96,24 @@ class AltSvcTest < Minitest::Test
     ipv4_only: [Socket::AF_INET],
   }.each do |name, ip_families|
     define_method :"test_altsvc_connection_system_resolver_#{name}" do
-      alt_server = start_altsvc_server { "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nalt" }
-      origin_server = start_altsvc_server do
-        "HTTP/1.1 301 Moved Permanently\r\nLocation: /en/\r\nAlt-Svc: h2c=\":#{alt_server.addr[1]}\"\r\n" \
-          "Content-Length: 0\r\nConnection: close\r\n\r\n"
-      end
+      alt_response = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nalt"
 
-      response = HTTPX.plugin(:follow_redirects)
-                      .with(resolver_class: :system, resolver_options: { cache: false },
-                            ip_families: ip_families, timeout: { request_timeout: 2 })
-                      .get("http://127.0.0.1:#{origin_server.addr[1]}/")
+      start_test_servlet(CannedResponseServer, "127.0.0.1", alt_response) do |alt_server|
+        origin_response = "HTTP/1.1 301 Moved Permanently\r\nLocation: /en/\r\nAlt-Svc: h2c=\":#{alt_server.port}\"\r\n" \
+                          "Content-Length: 0\r\nConnection: close\r\n\r\n"
 
-      raise response.error if response.is_a?(HTTPX::ErrorResponse)
+        start_test_servlet(CannedResponseServer, "127.0.0.1", origin_response) do |origin_server|
+          response = HTTPX.plugin(:follow_redirects)
+                          .with(resolver_class: :system, resolver_options: { cache: false },
+                                ip_families: ip_families, timeout: { request_timeout: 2 })
+                          .get("#{origin_server.origin}/")
 
-      assert_equal 200, response.status
-      assert_equal "alt", response.body.to_s
-    end
-  end
+          raise response.error if response.is_a?(HTTPX::ErrorResponse)
 
-  private
-
-  # loopback http/1.1 server which answers every request with the response returned by the block.
-  def start_altsvc_server(&response)
-    server = TCPServer.new("127.0.0.1", 0)
-    @servers << server
-    @acceptors << Thread.start do
-      loop do
-        Thread.start(server.accept) do |sock|
-          nil while (line = sock.gets) && line != "\r\n"
-          sock.write(response.call)
-        rescue SystemCallError, IOError
-          nil
-        ensure
-          sock.close
+          assert_equal 200, response.status
+          assert_equal "alt", response.body.to_s
         end
       end
-    rescue IOError
-      nil
     end
-    server
   end
 end
