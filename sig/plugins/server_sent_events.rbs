@@ -22,7 +22,7 @@ module HTTPX
 
         private
 
-        def option_event_stream: (boolish) -> boolish
+        def request_option_event_stream: (boolish) -> boolish
       end
 
       module InstanceMethods : Session, Stream::InstanceMethods

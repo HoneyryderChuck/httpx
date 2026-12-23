@@ -228,6 +228,89 @@ class OptionsTest < Minitest::Test
     assert !opts.connection_options_match?(Options.new(origin: "http://example2.com"))
   end
 
+  def test_connection_options_match_cache_options
+    opts_class = HTTPX.plugin(:cache).class.default_options.class
+    opts = opts_class.new(origin: "http://example.com")
+
+    cache_opts = opts_class.new(
+      origin: "http://example.com",
+      cache_key: ->(_) { "key" },
+      cacheable_request: ->(_) { true },
+      cacheable_response: ->(_, _) { true },
+      valid_cached_response: ->(_, _) { true },
+      on_cache_hit: ->(_, _) {},
+      on_cache_miss: ->(_) {},
+      on_cache_set: ->(_, _) {},
+      cache_ttl: 10,
+      response_cache_store: :store,
+    )
+    assert opts.connection_options_match?(cache_opts)
+    assert cache_opts.connection_options_match?(opts)
+    assert !opts.connection_options_match?(opts_class.new(origin: "http://example2.com", cache_key: ->(_) { "key" }))
+    assert !opts.connection_options_match?(opts_class.new(origin: "http://example.com", timeout: { connect_timeout: 1 }))
+  end
+
+  def test_options_request_options_names
+    opts_class = HTTPX.plugin(:retries).class.default_options.class
+
+    assert opts_class.options_names.include?(:max_retries)
+    assert opts_class.request_options_names.include?(:max_retries)
+    assert !opts_class.connection_options_names.include?(:max_retries)
+    assert !opts_class.connection_options_names.include?(:headers)
+    assert opts_class.connection_options_names.include?(:timeout)
+    assert Options.request_options_names == Set[:headers]
+    assert !Options.connection_options_names.include?(:headers)
+    assert opts_class.new(max_retries: 2).max_retries == 2
+    assert_raises(TypeError) { opts_class.new(max_retries: -1) }
+  end
+
+  def test_options_request_option_prefix_mismatch
+    connection_option = Module.new
+    connection_option.const_set(:OptionsMethods, Module.new do
+      def request_option_timeout(value)
+        value
+      end
+    end)
+    error = assert_raises(Error) { HTTPX.plugin(connection_option) }
+    assert_includes error.message, "#option_timeout"
+
+    request_option = Module.new
+    request_option.const_set(:OptionsMethods, Module.new do
+      def option_max_retries(value)
+        value
+      end
+    end)
+    error = assert_raises(Error) { HTTPX.plugin(:retries).plugin(request_option) }
+    assert_includes error.message, "#request_option_max_retries"
+  end
+
+  def test_connection_options_match_plugin_request_options
+    opts_class = HTTPX.plugin(:retries).plugin(:follow_redirects).plugin(:cookies).plugin(:expect)
+                      .plugin(:hedging).class.default_options.class
+    opts = opts_class.new(origin: "http://example.com")
+
+    assert opts.connection_options_match?(opts_class.new(
+                                            origin: "http://example.com",
+                                            max_retries: 1,
+                                            retry_on: ->(_) { true },
+                                            redirect_on: ->(_) { true },
+                                            max_redirects: 1,
+                                            cookies: { "a" => "1" },
+                                            expect_timeout: 1,
+                                            hedge_after: 1,
+                                          ))
+    assert !opts.connection_options_match?(opts_class.new(origin: "http://example.com", max_retries: 1,
+                                                          timeout: { connect_timeout: 1 }))
+  end
+
+  def test_connection_options_match_response_cache_options
+    opts_class = HTTPX.plugin(:response_cache).class.default_options.class
+    opts = opts_class.new(origin: "http://example.com")
+
+    assert opts.connection_options_match?(opts_class.new(origin: "http://example.com", supported_vary_headers: %w[accept], cache_ttl: 10))
+    assert !opts.connection_options_match?(opts_class.new(origin: "http://example.com", timeout: { connect_timeout: 1 }))
+  end
+
   def test_resolver_options_match
     opts = Options.new(origin: "http://example.com")
     assert opts.resolver_options_match?(Options.new(origin: "http://example.com"))

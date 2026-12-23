@@ -17,13 +17,25 @@ module HTTPX
     USER_AGENT = "httpx.rb/#{VERSION}".freeze # rubocop:disable Style/RedundantFreeze
 
     @options_names = Set[]
+    @request_options_names = Set[:headers]
+    @connection_options_names = Set[]
 
     class << self
+      # names of all options.
       attr_reader :options_names
+
+      # names of the options which are only read from the request's options (headers, and the ones
+      # defined via a +request_option_*+ method), and therefore not taken into account when matching connections.
+      attr_reader :request_options_names
+
+      # names of the options which are compared when matching connections.
+      attr_reader :connection_options_names
 
       def inherited(klass)
         super
         klass.instance_variable_set(:@options_names, @options_names.dup)
+        klass.instance_variable_set(:@request_options_names, @request_options_names.dup)
+        klass.instance_variable_set(:@connection_options_names, @connection_options_names.dup)
       end
 
       def new(options = {})
@@ -36,15 +48,21 @@ module HTTPX
 
       def freeze
         @options_names.freeze
+        @request_options_names.freeze
+        @connection_options_names.freeze
         super
       end
 
+      # options are declared by defining an +option_*+ method, or a +request_option_*+ method
+      # for options which are only read from the request's options (and do not affect the connection
+      # the request is sent on).
       def method_added(meth)
         super
 
-        return unless meth =~ /^option_(.+)$/
+        return unless meth =~ /^(request_)?option_(.+)$/
 
-        optname = Regexp.last_match(1) #: String
+        request_option = !Regexp.last_match(1).nil?
+        optname = Regexp.last_match(2) #: String
 
         if optname =~ /^(.+[^_])_+with/
           # ignore alias method chain generated methods.
@@ -57,11 +75,23 @@ module HTTPX
           return if @options_names.include?(orig_name.to_sym)
         end
 
+        # overriding an option with the other prefix would make it skipped when setting the option.
+        other_meth = :"#{"request_" unless request_option}option_#{optname}"
+        if method_defined?(other_meth) || private_method_defined?(other_meth)
+          raise Error, "`:#{optname}` must be defined via `##{other_meth}`"
+        end
+
         optname = optname.to_sym
 
         attr_reader(optname) unless method_defined?(optname)
 
         @options_names << optname unless @options_names.include?(optname)
+
+        if request_option
+          @request_options_names << optname
+        elsif !@request_options_names.include?(optname)
+          @connection_options_names << optname
+        end
       end
     end
 
@@ -206,18 +236,16 @@ module HTTPX
       super
     end
 
-    REQUEST_BODY_IVARS = %i[headers].freeze
-
     # checks whether +other+ matches the same connection-level options
     def connection_options_match?(other, ignore_ivars = nil)
       return true if self == other
 
       # headers and other request options do not play a role, as they are
       # relevant only for the request.
-      ivars = self.class.options_names.reject { |iv| REQUEST_BODY_IVARS.include?(iv) }
+      ivars = self.class.connection_options_names
       ivars = ivars.reject { |iv| ignore_ivars.include?(iv) } if ignore_ivars
 
-      other_ivars = other.class.options_names.reject { |iv| REQUEST_BODY_IVARS.include?(iv) }
+      other_ivars = other.class.connection_options_names
       other_ivars = other_ivars.reject { |iv| ignore_ivars.include?(iv) } if ignore_ivars
 
       return false if ivars.size != other_ivars.size
@@ -400,7 +428,11 @@ module HTTPX
 
     def set_option(opt_name, opt_value)
       begin
-        __send__(:"option_#{opt_name}", opt_value)
+        meth = :"option_#{opt_name}"
+        # request options may still be defined via +option_*+ (i.e. headers).
+        meth = :"request_option_#{opt_name}" if self.class.request_options_names.include?(opt_name) && !respond_to?(meth, true)
+
+        __send__(meth, opt_value)
       rescue TypeError => e
         raise TypeError, "`:#{opt_name}` #{e.message}", e.backtrace
       end

@@ -13,7 +13,7 @@ module HTTPX
       module OptionsMethods
         private
 
-        def option_hedge_after(value)
+        def request_option_hedge_after(value)
           if value.respond_to?(:call)
             value1 = value
             value1 = value1.method(:call) unless value1.respond_to?(:arity)

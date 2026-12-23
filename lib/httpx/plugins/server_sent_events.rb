@@ -34,7 +34,7 @@ module HTTPX
       #
       # :event_stream :: whether the request is a server-sent events text event stream (defaults to <tt>false</tt>).
       module OptionsMethods
-        def option_event_stream(val)
+        def request_option_event_stream(val)
           val
         end
       end

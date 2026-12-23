@@ -155,7 +155,7 @@ module HTTPX
           value
         end
 
-        def option_cookies(value)
+        def request_option_cookies(value)
           jar = value.is_a?(Jar) ? value : Jar.new(value)
 
           merge_cookie_in_jar(@headers.delete("cookie"), jar) if defined?(@headers) && @headers.key?("cookie")

@@ -24,14 +24,14 @@ module HTTPX
 
         private
 
-        def option_auth_header_value: (auth_header_value_type) -> auth_header_value_type
+        def request_option_auth_header_value: (auth_header_value_type) -> auth_header_value_type
 
-        def option_auth_header_type: (String) -> String
+        def request_option_auth_header_type: (String) -> String
 
-        def option_auth_header_expires_at: (^(authRequest request) -> _ToF) -> (^(authRequest request) -> _ToF)
+        def request_option_auth_header_expires_at: (^(authRequest request) -> _ToF) -> (^(authRequest request) -> _ToF)
                                          | (Object & _ToF) -> (Object & _ToF)
 
-        def option_auth_header_expires_in: (Object & _ToF) -> Float
+        def request_option_auth_header_expires_in: (Object & _ToF) -> Float
 
         def option_generate_auth_value_on_retry: (^(response response) -> boolish) -> ^(response response) -> boolish
       end

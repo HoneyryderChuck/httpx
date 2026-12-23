@@ -22,13 +22,13 @@ module HTTPX
 
         private
 
-        def option_max_redirects: (_ToI value) -> Integer
+        def request_option_max_redirects: (_ToI value) -> Integer
 
-        def option_follow_insecure_redirects: (boolish) -> boolish
+        def request_option_follow_insecure_redirects: (boolish) -> boolish
 
-        def option_allow_auth_to_other_origins: (boolish) -> boolish
+        def request_option_allow_auth_to_other_origins: (boolish) -> boolish
 
-        def option_redirect_on: [T] (T & ^(http_uri) -> boolish) -> T
+        def request_option_redirect_on: [T] (T & ^(http_uri) -> boolish) -> T
       end
 
       def self.extra_options: [T] (T & OptionsMethods options) -> T

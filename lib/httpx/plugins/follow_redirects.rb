@@ -38,22 +38,22 @@ module HTTPX
       module OptionsMethods
         private
 
-        def option_max_redirects(value)
+        def request_option_max_redirects(value)
           num = Integer(value)
           raise TypeError, "must be positive" if num.negative?
 
           num
         end
 
-        def option_follow_insecure_redirects(value)
+        def request_option_follow_insecure_redirects(value)
           value
         end
 
-        def option_allow_auth_to_other_origins(value)
+        def request_option_allow_auth_to_other_origins(value)
           value
         end
 
-        def option_redirect_on(value)
+        def request_option_redirect_on(value)
           raise TypeError, "must be callable" unless value.respond_to?(:call)
 
           value

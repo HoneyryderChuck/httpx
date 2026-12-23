@@ -20,7 +20,7 @@ module HTTPX
 
         private
 
-        def option_supported_vary_headers: (Array[String] value) -> Array[String]
+        def request_option_supported_vary_headers: (Array[String] value) -> Array[String]
       end
 
       module InstanceMethods : Session, Cache::InstanceMethods

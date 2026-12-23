@@ -11,7 +11,7 @@ module HTTPX
 
         private
 
-        def option_hedge_after: (^(hedgingRequest request, Response response) -> interval) -> (^(hedgingRequest request, Response response) -> interval)
+        def request_option_hedge_after: (^(hedgingRequest request, Response response) -> interval) -> (^(hedgingRequest request, Response response) -> interval)
                               | (_ToF value) -> interval
       end
 

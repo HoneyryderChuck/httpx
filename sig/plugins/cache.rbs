@@ -38,25 +38,25 @@ module HTTPX
 
         private
 
-        def option_cache_key: (^(cacheRequest) -> String) -> (^(cacheRequest) -> String)
+        def request_option_cache_key: (^(cacheRequest) -> String) -> (^(cacheRequest) -> String)
 
-        def option_cacheable_request: (^(cacheRequest) -> boolish) -> (^(cacheRequest) -> boolish)
+        def request_option_cacheable_request: (^(cacheRequest) -> boolish) -> (^(cacheRequest) -> boolish)
 
-        def option_cacheable_response: (^(cacheRequest, cacheResponse) -> boolish) -> ((^(cacheRequest, cacheResponse) -> boolish))
+        def request_option_cacheable_response: (^(cacheRequest, cacheResponse) -> boolish) -> ((^(cacheRequest, cacheResponse) -> boolish))
 
-        def option_valid_cached_response: (^(cacheRequest, cacheResponse) -> boolish) -> ((^(cacheRequest, cacheResponse) -> boolish))
+        def request_option_valid_cached_response: (^(cacheRequest, cacheResponse) -> boolish) -> ((^(cacheRequest, cacheResponse) -> boolish))
 
-        def option_on_cache_hit: (untyped value) -> (^(cacheRequest, cacheResponse) -> void)
+        def request_option_on_cache_hit: (untyped value) -> (^(cacheRequest, cacheResponse) -> void)
 
-        def option_on_cache_miss: (untyped value) -> (^(cacheRequest) -> void)
+        def request_option_on_cache_miss: (untyped value) -> (^(cacheRequest) -> void)
 
-        def option_on_cache_set: (untyped value) -> (^(cacheRequest, cacheResponse) -> void)
+        def request_option_on_cache_set: (untyped value) -> (^(cacheRequest, cacheResponse) -> void)
 
-        def option_response_cache_store: (:store) -> Store
+        def request_option_response_cache_store: (:store) -> Store
                                        | (:file_store) -> FileStore
                                        | [T] (T & _CacheStore) -> T
 
-        def option_cache_ttl: (untyped value) -> Float
+        def request_option_cache_ttl: (untyped value) -> Float
       end
 
       module InstanceMethods : Session

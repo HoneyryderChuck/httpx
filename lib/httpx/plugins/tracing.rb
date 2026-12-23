@@ -49,7 +49,7 @@ module HTTPX::Plugins
     module OptionsMethods
       private
 
-      def option_tracer(tracer)
+      def request_option_tracer(tracer)
         unless tracer.respond_to?(:start) &&
                tracer.respond_to?(:finish) &&
                tracer.respond_to?(:reset) &&

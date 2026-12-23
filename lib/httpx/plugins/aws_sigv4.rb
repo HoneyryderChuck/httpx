@@ -171,7 +171,7 @@ module HTTPX
       module OptionsMethods
         private
 
-        def option_sigv4_signer(value)
+        def request_option_sigv4_signer(value)
           value.is_a?(Signer) ? value : Signer.new(value)
         end
       end

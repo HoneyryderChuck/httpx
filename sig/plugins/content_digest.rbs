@@ -33,7 +33,7 @@ module HTTPX
         def option_encode_content_digest: (bool) -> bool
                                         | (^(Request) -> boolish) -> (^(Request) -> boolish)
 
-        def option_validate_content_digest: (bool) -> bool
+        def request_option_validate_content_digest: (bool) -> bool
                                           | (^(contentDigestResponse) -> boolish) -> (^(contentDigestResponse) -> boolish)
       end
 
