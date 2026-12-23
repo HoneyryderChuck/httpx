@@ -19,6 +19,28 @@ class ProxyTest < Minitest::Test
     assert params != 1
   end
 
+  def test_parameters_equality_connection_settings
+    params = parameters(username: "user", password: "pass", ssl: { verify_mode: OpenSSL::SSL::VERIFY_PEER })
+    assert params == parameters(username: "user", password: "pass", ssl: { verify_mode: OpenSSL::SSL::VERIFY_PEER })
+    assert params != parameters(username: "user", password: "pass", ssl: { verify_mode: OpenSSL::SSL::VERIFY_NONE })
+    assert params != parameters(username: "user", password: "pass", ssl: { verify_mode: OpenSSL::SSL::VERIFY_PEER }, protocol: "h2")
+    assert params != parameters(username: "user", password: "pass", ssl: { verify_mode: OpenSSL::SSL::VERIFY_PEER },
+                                no_proxy: %w[localhost])
+
+    fallback = parameters(uri: %w[http://proxy http://proxy2])
+    assert fallback == parameters(uri: %w[http://proxy http://proxy2])
+    assert fallback != parameters(uri: %w[http://proxy http://proxy3])
+    assert fallback != parameters
+  end
+
+  def test_parameters_equality_reuses_connection_for_equal_proxy_options
+    opts_class = HTTPX.plugin(:proxy).class.default_options.class
+    proxy = { uri: "http://user:pass@proxy" }
+
+    assert opts_class.new(proxy: proxy).connection_options_match?(opts_class.new(proxy: proxy.dup))
+    assert !opts_class.new(proxy: proxy).connection_options_match?(opts_class.new(proxy: proxy.merge(protocol: "h2")))
+  end
+
   %w[basic digest ntlm].each do |auth_method|
     define_method :"test_proxy_factory_#{auth_method}" do
       basic_proxy_opts = HTTPX.plugin(:proxy).__send__(:"with_proxy_#{auth_method}_auth", username: "user",
