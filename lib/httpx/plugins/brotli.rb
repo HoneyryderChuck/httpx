@@ -19,13 +19,30 @@ module HTTPX
       end
 
       class Inflater
+        # max amount of bytes inflated in one step, when the output size is limited.
+        OUTPUT_BUFFER_LIMIT = 16 * 1024
+
         def initialize(bytesize)
           @inflater = ::Brotli::Decompressor.new
           @bytesize = bytesize
         end
 
-        def call(chunk)
-          buffer = @inflater.process(chunk)
+        # inflates +chunk+. When +max_bytesize+ is given, inflating is done in steps, and it stops as soon as
+        # the output exceeds it (the output returned will then be bigger than +max_bytesize+, and incomplete).
+        # Slicing the input would not bound the output here (brotli has no bound on its expansion ratio), so
+        # this relies on the decompressor's :output_buffer_limit option (available since brotli 0.8.0).
+        def call(chunk, max_bytesize = Float::INFINITY)
+          if max_bytesize == Float::INFINITY
+            buffer = @inflater.process(chunk)
+          else
+            buffer = @inflater.process(chunk, output_buffer_limit: OUTPUT_BUFFER_LIMIT)
+            until buffer.bytesize > max_bytesize || @inflater.can_accept_more_data || @inflater.finished?
+              buffer << @inflater.process("", output_buffer_limit: OUTPUT_BUFFER_LIMIT)
+            end
+            # no point in finishing a stream which was cut short
+            return buffer if buffer.bytesize > max_bytesize
+          end
+
           @bytesize -= chunk.bytesize
           raise Error, "Unexpected end of compressed stream" if @bytesize <= 0 && !@inflater.finished?
 

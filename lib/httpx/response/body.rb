@@ -57,7 +57,7 @@ module HTTPX
 
       return 0 if chunk.empty?
 
-      chunk = decode_chunk(chunk)
+      chunk = decode_chunk(chunk, @max_response_body_size - @length)
 
       raise Error, "maximum response body size exceeded" if @max_response_body_size < @length
 
@@ -203,10 +203,15 @@ module HTTPX
       end
     end
 
-    # passes the +chunk+ through all inflaters to decode it.
-    def decode_chunk(chunk)
+    # passes the +chunk+ through all inflaters to decode it. +max_bytesize+ is the remaining body size budget:
+    # inflaters stop inflating once their output exceeds it (what they return is then bigger than the budget,
+    # but not by orders of magnitude), and the chunk is rejected. Pass <tt>Float::INFINITY</tt> for no limit.
+    def decode_chunk(chunk, max_bytesize)
+      # each stage of a multi-encoding chain gets the remaining budget
       @inflaters.reverse_each do |inflater|
-        chunk = inflater.call(chunk)
+        chunk = inflater.call(chunk, max_bytesize)
+
+        raise Error, "maximum response body size exceeded" if chunk.bytesize > max_bytesize
       end if @inflaters
 
       @length += chunk.bytesize

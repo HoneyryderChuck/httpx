@@ -15,12 +15,14 @@ module HTTPX
       end
 
       class Inflater
+        OUTPUT_BUFFER_LIMIT: Integer
+
         @inflater: ::Brotli::Decompressor
         @bytesize: Integer | Float
 
         def initialize: (Integer | Float bytesize) -> void
 
-        def call: (String chunk) -> String
+        def call: (String chunk, ?(Integer | Float) max_bytesize) -> String
       end
     end
   end

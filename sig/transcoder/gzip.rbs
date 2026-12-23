@@ -16,12 +16,16 @@ module HTTPX
       end
 
       class Inflater
+        INPUT_SLICE_SIZE: Integer
+
+        INFLATE_BUFFER_KEYWORD: bool
+
         @inflater: Zlib::Inflate
         @bytesize: Integer | Float
 
         def initialize: (Integer | Float bytesize) -> void
 
-        def call: (String chunk) -> String
+        def call: (String chunk, ?(Integer | Float) max_bytesize) -> String
       end
     end
   end

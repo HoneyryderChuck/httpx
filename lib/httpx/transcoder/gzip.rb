@@ -45,13 +45,38 @@ module HTTPX
       end
 
       class Inflater
+        # size of the compressed slices fed to zlib at a time when the output size is limited. The deflate
+        # format can't expand data more than ~1032:1, which bounds the output of each slice.
+        INPUT_SLICE_SIZE = 256
+
+        # Zlib::Inflate#inflate only accepts the :buffer keyword since zlib 2.0.0 (ruby 3.0).
+        INFLATE_BUFFER_KEYWORD = Gem::Version.new(Zlib::VERSION) >= Gem::Version.new("2.0.0")
+
         def initialize(bytesize)
           @inflater = Zlib::Inflate.new(Zlib::MAX_WBITS + 32)
           @bytesize = bytesize
         end
 
-        def call(chunk)
-          buffer = @inflater.inflate(chunk)
+        # inflates +chunk+. When +max_bytesize+ is given, +chunk+ is inflated in small slices, and it stops as soon as
+        # the output exceeds it (the output returned will then be bigger than +max_bytesize+, and incomplete).
+        def call(chunk, max_bytesize = Float::INFINITY)
+          if max_bytesize == Float::INFINITY
+            buffer = @inflater.inflate(chunk)
+          else
+            buffer = "".b
+            slice_buffer = INFLATE_BUFFER_KEYWORD ? "".b : nil
+            offset = 0
+            while offset < chunk.bytesize
+              slice = chunk.byteslice(offset, INPUT_SLICE_SIZE)
+              # +buffer:+ replaces the contents of the given string, so it's reused for every slice.
+              buffer << (slice_buffer ? @inflater.inflate(slice, buffer: slice_buffer) : @inflater.inflate(slice))
+              # no point in finishing a stream which was cut short
+              return buffer if buffer.bytesize > max_bytesize
+
+              offset += INPUT_SLICE_SIZE
+            end
+          end
+
           @bytesize -= chunk.bytesize
           if @bytesize <= 0
             buffer << @inflater.finish
