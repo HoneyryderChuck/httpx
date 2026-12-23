@@ -144,8 +144,8 @@ class ResponseTest < Minitest::Test
     session = HTTPX.plugin(:stream).with(max_response_body_size: 1024)
     req = session.build_request("GET", "http://example.com/", stream: true)
     chunks = []
-    stream = Object.new
-    stream.define_singleton_method(:on_chunk) { |chunk| chunks << chunk.bytesize }
+    stream = StreamResponse.new(req, session)
+    stream.instance_variable_set(:@on_chunk, ->(chunk) { chunks << chunk.bytesize })
     req.stream = stream
     response = req.options.response_class.new(req, 200, "2.0", { "content-encoding" => "gzip" })
 
