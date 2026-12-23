@@ -11,6 +11,8 @@ module HTTPX
 
       IPV6_BLACKLIST: Array[[IPAddr, IPAddr]]
 
+      IPV4_EMBEDDING_PREFIXES: Hash[IPAddr, Integer]
+
       def self?.unsafe_ip_address?: (IPAddr ipaddr) -> bool
 
       def self.extra_options: (ssrfFilterOptions options) -> ssrfFilterOptions

@@ -41,7 +41,7 @@ module HTTPX
         IPAddr.new("172.16.0.0/12"), # Private network
         IPAddr.new("192.0.0.0/24"), # IETF Protocol Assignments
         IPAddr.new("192.0.2.0/24"), # TEST-NET-1, documentation and examples
-        IPAddr.new("192.88.99.0/24"), # IPv6 to IPv4 relay (includes 2002::/16)
+        IPAddr.new("192.88.99.0/24"), # 6to4 relay anycast (deprecated, RFC 7526)
         IPAddr.new("192.168.0.0/16"), # Private network
         IPAddr.new("198.18.0.0/15"), # Network benchmark tests
         IPAddr.new("198.51.100.0/24"), # TEST-NET-2, documentation and examples
@@ -53,13 +53,11 @@ module HTTPX
 
       IPV6_BLACKLIST = ([
         IPAddr.new("::1/128"), # Loopback
-        IPAddr.new("64:ff9b::/96"), # IPv4/IPv6 translation (RFC 6052)
         IPAddr.new("100::/64"), # Discard prefix (RFC 6666)
         IPAddr.new("2001::/32"), # Teredo tunneling
         IPAddr.new("2001:10::/28"), # Deprecated (previously ORCHID)
         IPAddr.new("2001:20::/28"), # ORCHIDv2
         IPAddr.new("2001:db8::/32"), # Addresses used in documentation and example source code
-        IPAddr.new("2002::/16"), # 6to4
         IPAddr.new("fc00::/7"), # Unique local address
         IPAddr.new("fe80::/10"), # Link-local address
         IPAddr.new("ff00::/8"), # Multicast
@@ -71,6 +69,13 @@ module HTTPX
 
         [ipv4_compatible, ipv4_mapped]
       end).freeze
+
+      # IPv6 prefixes which embed an IPv4 address, mapped to the number of bits the embedded address is shifted by.
+      # These are only filtered when the IPv4 address embedded in them is filtered.
+      IPV4_EMBEDDING_PREFIXES = {
+        IPAddr.new("64:ff9b::/96") => 0, # IPv4/IPv6 translation, NAT64 (RFC 6052)
+        IPAddr.new("2002::/16") => 80, # 6to4 (RFC 3056)
+      }.freeze
 
       class << self
         def subplugins
@@ -87,7 +92,15 @@ module HTTPX
           range = ipaddr.to_range
           return true if range.first != range.last
 
-          return IPV6_BLACKLIST.any? { |r| r.include?(ipaddr) } if ipaddr.ipv6?
+          if ipaddr.ipv6?
+            IPV4_EMBEDDING_PREFIXES.each do |prefix, shift|
+              next unless prefix.include?(ipaddr)
+
+              return unsafe_ip_address?(IPAddr.new((ipaddr.to_i >> shift) & 0xffff_ffff, Socket::AF_INET))
+            end
+
+            return IPV6_BLACKLIST.any? { |r| r.include?(ipaddr) }
+          end
 
           IPV4_BLACKLIST.any? { |r| r.include?(ipaddr) } # then it's IPv4
         end
