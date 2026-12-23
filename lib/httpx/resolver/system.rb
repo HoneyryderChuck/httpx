@@ -45,7 +45,7 @@ module HTTPX
       @queries = []
       @ips = []
       @pipe_mutex = Thread::Mutex.new
-      @state = :idle
+      @state = :closed
     end
 
     def resolvers
@@ -145,17 +145,23 @@ module HTTPX
 
     def transition(nextstate)
       case nextstate
-      when :idle
-        @timeouts.clear
       when :open
-        return unless @state == :idle
+        return unless @state == :closed
 
-        @pipe_read, @pipe_write = IO.pipe
+        @timeouts.clear
+        @pipe_mutex.synchronize do
+          @pipe_read, @pipe_write = IO.pipe
+        end
       when :closed
         return unless @state == :open
 
-        @pipe_write.close
-        @pipe_read.close
+        @pipe_mutex.synchronize do
+          @pipe_write.close
+          @pipe_read.close
+          # queries and answers which were never consumed belong to a previous round of queries
+          @queries.clear
+          @ips.clear
+        end
       end
       @state = nextstate
     end
@@ -173,8 +179,8 @@ module HTTPX
       when DONE
         *pair, addrs = @pipe_mutex.synchronize { @ips.pop }
         if pair
-          @queries.delete(pair)
           family, connection = pair
+          drop_queries(connection)
           @connections.delete(connection)
 
           catch(:coalesced) { emit_addresses(connection, family, addrs) }
@@ -182,8 +188,8 @@ module HTTPX
       when ERROR
         *pair, error = @pipe_mutex.synchronize { @ips.pop }
         if pair && error
-          @queries.delete(pair)
           _, connection = pair
+          drop_queries(connection)
           @connections.delete(connection)
 
           emit_resolve_error(connection, connection.peer.host, error)
@@ -195,6 +201,11 @@ module HTTPX
       resolve
     rescue Error, IOError, SystemCallError => e
       on_error(e)
+    end
+
+    # a family with no records never answers, so its query would otherwise block #resolve.
+    def drop_queries(connection)
+      @queries.delete_if { |_, conn| conn == connection }
     end
 
     def resolve(connection = nil, hostname = nil)
@@ -229,7 +240,7 @@ module HTTPX
       timeouts = @timeouts[connection.peer.host]
       resolve_timeout = timeouts.first
 
-      Thread.start do
+      Thread.start(@pipe_write) do |pipe_write|
         Thread.current.report_on_exception = false
         begin
           addrs = if resolve_timeout
@@ -251,10 +262,7 @@ module HTTPX
           addrs.each do |family, addresses|
             addresses.map!(&:ip_address)
             addresses.uniq!
-            @pipe_mutex.synchronize do
-              @ips.unshift([family, connection, addresses])
-              @pipe_write.putc(DONE) unless @pipe_write.closed?
-            end
+            notify(pipe_write, DONE, [family, connection, addresses])
           end
         rescue StandardError => e
           if e.is_a?(AddrinfoTimeoutError)
@@ -263,15 +271,23 @@ module HTTPX
             e = ResolveTimeoutError.new(resolve_timeout, e.message)
             e.set_backtrace(e.backtrace)
           end
-          @pipe_mutex.synchronize do
-            families.each do |family|
-              @ips.unshift([family, connection, e])
-              @pipe_write.putc(ERROR) unless @pipe_write.closed?
-            end
+          families.each do |family|
+            notify(pipe_write, ERROR, [family, connection, e])
           end
         end
       end
       Thread.pass
+    end
+
+    # hands an answer over to the main thread, unless the resolver was closed (and perhaps reopened) since
+    # the lookup which produced it was started.
+    def notify(pipe_write, event, answer)
+      @pipe_mutex.synchronize do
+        return unless pipe_write.equal?(@pipe_write) && !pipe_write.closed?
+
+        @ips.unshift(answer)
+        pipe_write.putc(event)
+      end
     end
 
     def close_or_resolve

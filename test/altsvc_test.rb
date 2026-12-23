@@ -3,6 +3,7 @@
 require_relative "test_helper"
 
 class AltSvcTest < Minitest::Test
+  include ResponseHelpers
   include HTTPX
 
   def test_altsvc_cache
@@ -86,5 +87,33 @@ class AltSvcTest < Minitest::Test
 
     entries = AltSvc.cached_altsvc("http://www.example-clear-cache.com")
     assert entries.empty?
+  end
+
+  # with the system resolver, the connection to the advertised alternative service has to be resolved
+  # by a resolver which already answered (and closed after) the connection to the origin.
+  {
+    dual_stack: [Socket::AF_INET6, Socket::AF_INET], # one of the families has no answer for 127.0.0.1
+    ipv4_only: [Socket::AF_INET],
+  }.each do |name, ip_families|
+    define_method :"test_altsvc_connection_system_resolver_#{name}" do
+      alt_response = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nalt"
+
+      start_test_servlet(CannedResponseServer, "127.0.0.1", alt_response) do |alt_server|
+        origin_response = "HTTP/1.1 301 Moved Permanently\r\nLocation: /en/\r\nAlt-Svc: h2c=\":#{alt_server.port}\"\r\n" \
+                          "Content-Length: 0\r\nConnection: close\r\n\r\n"
+
+        start_test_servlet(CannedResponseServer, "127.0.0.1", origin_response) do |origin_server|
+          response = HTTPX.plugin(:follow_redirects)
+                          .with(resolver_class: :system, resolver_options: { cache: false },
+                                ip_families: ip_families, timeout: { request_timeout: 2 })
+                          .get("#{origin_server.origin}/")
+
+          raise response.error if response.is_a?(HTTPX::ErrorResponse)
+
+          assert_equal 200, response.status
+          assert_equal "alt", response.body.to_s
+        end
+      end
+    end
   end
 end
