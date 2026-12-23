@@ -114,7 +114,7 @@ module HTTPX
       end
 
       module ResponseBodyMethods : Response::Body
-        def decode_chunk: (String chunk) -> String
+        def decode_chunk: (String chunk, ?(Integer | Float) max_bytesize) -> String
       end
     end
   end

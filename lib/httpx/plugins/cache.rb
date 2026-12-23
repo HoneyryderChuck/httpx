@@ -272,7 +272,7 @@ module HTTPX
       end
 
       module ResponseBodyMethods
-        def decode_chunk(chunk)
+        def decode_chunk(chunk, *)
           # @type ivar @response: cacheResponse
           return chunk if @response.cached?
 

@@ -33,7 +33,7 @@ module HTTPX
     end
 
     interface _Inflater
-      def call: (String chunk) -> String
+      def call: (String chunk, ?(Integer | Float) max_bytesize) -> String
     end
 
     interface _Deflater

@@ -102,6 +102,116 @@ class ResponseTest < Minitest::Test
     assert text == req_text, "request body must be in original encoding (#{req_text})"
   end
 
+  def test_response_body_write_max_response_body_size_inflated
+    limit = 1024 * 1024
+    chunk = gzip_zeros(16 * limit)
+
+    inflated_sizes = []
+    body = Response::Body.new(Response.new(request, 200, "2.0", { "content-encoding" => "gzip" }),
+                              Options.new(max_response_body_size: limit))
+    spy_on_inflaters(body, inflated_sizes)
+    error = assert_raises(Error) { body.write(chunk) }
+    assert error.message == "maximum response body size exceeded"
+    # the limit must be enforced while inflating, not after (inflater slices expand ~1000x at most)
+    assert inflated_sizes.max <= limit + (Transcoder::GZIP::Inflater::INPUT_SLICE_SIZE * 1100),
+           "inflated #{inflated_sizes.max} bytes for a #{limit} bytes limit"
+    assert body.empty?, "inflated chunk must not be buffered"
+
+    # the size of the inflated data is the one which is limited, not the compressed one
+    body = Response::Body.new(Response.new(request, 200, "2.0", { "content-encoding" => "gzip" }),
+                              Options.new(max_response_body_size: 16 * limit))
+    body.write(chunk)
+    assert body.bytesize == 16 * limit
+  end
+
+  def test_response_body_write_max_response_body_size_inflated_across_chunks
+    data = "a" * 3000
+    chunk = Zlib.gzip(data)
+    options = Options.new(max_response_body_size: data.bytesize)
+    headers = { "content-encoding" => "gzip", "content-length" => chunk.bytesize.to_s }
+
+    body = Response::Body.new(Response.new(request, 200, "2.0", headers), options)
+    body.write(chunk[0, 20])
+    body.write(chunk[20..])
+    assert body == data
+
+    body = Response::Body.new(Response.new(request, 200, "2.0", headers), Options.new(max_response_body_size: data.bytesize - 1))
+    body.write(chunk[0, 20])
+    assert_raises(Error) { body.write(chunk[20..]) }
+  end
+
+  def test_plugin_stream_inflated_body_not_limited
+    session = HTTPX.plugin(:stream).with(max_response_body_size: 1024)
+    req = session.build_request("GET", "http://example.com/", stream: true)
+    chunks = []
+    stream = Object.new
+    stream.define_singleton_method(:on_chunk) { |chunk| chunks << chunk.bytesize }
+    req.stream = stream
+    response = req.options.response_class.new(req, 200, "2.0", { "content-encoding" => "gzip" })
+
+    # the stream plugin does not enforce :max_response_body_size, compressed or not
+    response.body.write(gzip_zeros(100 * 1024))
+    assert chunks.sum == 100 * 1024
+  end
+
+  def test_transcoder_gzip_inflater_bounded
+    limit = 1024 * 1024
+    chunk = gzip_zeros(16 * limit)
+    max_inflated = limit + (Transcoder::GZIP::Inflater::INPUT_SLICE_SIZE * 1100)
+
+    inflated = Transcoder::GZIP::Inflater.new(Float::INFINITY).call(chunk, limit)
+    assert inflated.bytesize > limit, "inflater should report the limit being exceeded"
+    assert inflated.bytesize <= max_inflated, "inflated #{inflated.bytesize} bytes for a #{limit} bytes limit"
+
+    # no limit, no change in behaviour
+    inflated = Transcoder::GZIP::Inflater.new(Float::INFINITY).call(chunk)
+    assert inflated == "\0" * (16 * limit)
+    inflated = Transcoder::GZIP::Inflater.new(Float::INFINITY).call(chunk, Float::INFINITY)
+    assert inflated == "\0" * (16 * limit)
+
+    # under the limit, it inflates everything, and finishes the stream
+    data = "a" * 2000
+    zipped = Zlib.gzip(data)
+    inflater = Transcoder::GZIP::Inflater.new(zipped.bytesize)
+    assert inflater.call(zipped, 2000) == data
+  end
+
+  def test_transcoder_deflate_inflater_bounded
+    limit = 1024 * 1024
+    chunk = Zlib::Deflate.deflate("\0" * (16 * limit))
+
+    inflated = Transcoder::Deflate.decode(Response.new(request, 200, "2.0", {})).call(chunk, limit)
+    assert inflated.bytesize > limit
+    assert inflated.bytesize <= limit + (Transcoder::GZIP::Inflater::INPUT_SLICE_SIZE * 1100)
+  end
+
+  def test_plugin_brotli_inflater_bounded
+    begin
+      HTTPX.plugin(:brotli)
+    rescue LoadError
+      skip "brotli gem not available"
+    end
+
+    limit = 1024 * 1024
+    chunk = ::Brotli.deflate("\0" * (16 * limit))
+
+    inflated = Plugins::Brotli::Inflater.new(Float::INFINITY).call(chunk, limit)
+    assert inflated.bytesize > limit, "inflater should report the limit being exceeded"
+    assert inflated.bytesize <= limit + (2 * Plugins::Brotli::Inflater::OUTPUT_BUFFER_LIMIT),
+           "inflated #{inflated.bytesize} bytes for a #{limit} bytes limit"
+
+    # no limit, no change in behaviour
+    inflated = Plugins::Brotli::Inflater.new(Float::INFINITY).call(chunk)
+    assert inflated == "\0" * (16 * limit)
+
+    # under the limit, it inflates everything, and finishes the stream
+    data = "a" * 2000
+    compressed = ::Brotli.deflate(data)
+    inflater = Plugins::Brotli::Inflater.new(compressed.bytesize)
+    assert inflater.call(compressed, 2000) == data
+    assert Plugins::Brotli::Inflater.new(Float::INFINITY).call(compressed, 100).bytesize > 100
+  end
+
   def test_response_body_close
     payload = "a" * 512
     body = Response::Body.new(Response.new(request, 200, "2.0", {}), Options.new(body_threshold_size: 1024))
@@ -316,6 +426,19 @@ class ResponseTest < Minitest::Test
   end
 
   private
+
+  # records the size of every chunk returned by the body inflaters
+  def spy_on_inflaters(body, sizes)
+    body.instance_variable_get(:@inflaters).each do |inflater|
+      inflater.define_singleton_method(:call) do |*args|
+        super(*args).tap { |inflated| sizes << inflated.bytesize }
+      end
+    end
+  end
+
+  def gzip_zeros(size)
+    Zlib.gzip("\0" * size, level: Zlib::BEST_COMPRESSION)
+  end
 
   def request(verb = "GET", uri = "http://google.com")
     Request.new(verb, uri, Options.new)

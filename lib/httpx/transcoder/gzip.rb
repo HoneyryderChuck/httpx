@@ -45,13 +45,32 @@ module HTTPX
       end
 
       class Inflater
+        # size of the compressed slices fed to zlib at a time when the output size is limited. The deflate
+        # format can't expand data more than ~1032:1, which bounds the output of each slice.
+        INPUT_SLICE_SIZE = 256
+
         def initialize(bytesize)
           @inflater = Zlib::Inflate.new(Zlib::MAX_WBITS + 32)
           @bytesize = bytesize
         end
 
-        def call(chunk)
-          buffer = @inflater.inflate(chunk)
+        # inflates +chunk+. When +max_bytesize+ is given, +chunk+ is inflated in small slices, and it stops as soon as
+        # the output exceeds it (the output returned will then be bigger than +max_bytesize+, and incomplete).
+        def call(chunk, max_bytesize = Float::INFINITY)
+          if max_bytesize == Float::INFINITY
+            buffer = @inflater.inflate(chunk)
+          else
+            buffer = "".b
+            offset = 0
+            while offset < chunk.bytesize
+              buffer << @inflater.inflate(chunk.byteslice(offset, INPUT_SLICE_SIZE))
+              # no point in finishing a stream which was cut short
+              return buffer if buffer.bytesize > max_bytesize
+
+              offset += INPUT_SLICE_SIZE
+            end
+          end
+
           @bytesize -= chunk.bytesize
           if @bytesize <= 0
             buffer << @inflater.finish
