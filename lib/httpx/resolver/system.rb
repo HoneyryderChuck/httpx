@@ -206,7 +206,7 @@ module HTTPX
 
       return unless @queries.empty?
 
-      hostname ||= connection.peer.host
+      hostname ||= connection.peer.hostname
       scheme = connection.origin.scheme
       log do
         "resolver: resolve IDN #{connection.peer.non_ascii_hostname} as #{hostname}"
@@ -240,11 +240,15 @@ module HTTPX
           else
             __addrinfo_resolve(hostname, scheme)
           end
-          addrs = addrs.sort_by(&:afamily).group_by(&:afamily)
-          families.each do |family|
-            addresses = addrs[family]
-            next unless addresses
+          addrs = addrs.sort { |a1, a2| a2.afamily <=> a1.afamily }.group_by(&:afamily)
 
+          # accept IPv6 even if unsupported (i.e. a loopback/link-local address in a host without IPv6 connectivity)
+          # unless explicitly set.
+          if connection.options.ip_families || addrs.keys.any? { |family| families.include?(family) }
+            addrs.select! { |family, _| families.include?(family) }
+          end
+
+          addrs.each do |family, addresses|
             addresses.map!(&:ip_address)
             addresses.uniq!
             @pipe_mutex.synchronize do

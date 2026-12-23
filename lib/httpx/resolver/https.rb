@@ -32,7 +32,7 @@ module HTTPX
     }.freeze
 
     def_delegators :@resolver_connection, :connecting?, :to_io, :call, :close,
-                   :closed?, :deactivate, :terminate, :inflight?, :handle_socket_timeout,
+                   :deactivate, :terminate, :inflight?, :handle_socket_timeout,
                    :closed_for_select?
 
     def initialize(_, options)
@@ -51,6 +51,12 @@ module HTTPX
 
     def state
       @resolver_connection&.state || :idle
+    end
+
+    def closed?
+      return true unless (conn = @resolver_connection)
+
+      conn.closed?
     end
 
     def <<(connection)
@@ -93,7 +99,7 @@ module HTTPX
       hostname ||= @queries.key(connection)
 
       if hostname.nil?
-        hostname = connection.peer.host
+        hostname = connection.peer.hostname
         log do
           "resolver #{FAMILY_TYPES[@record_type]}: resolve IDN #{connection.peer.non_ascii_hostname} as #{hostname}"
         end if connection.peer.non_ascii_hostname

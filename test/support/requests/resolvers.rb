@@ -43,6 +43,16 @@ module Requests
       system: { cache: false },
       https: { uri: ENV["HTTPX_RESOLVER_URI"], cache: false },
     }.each do |resolver_type, options|
+      { ipv6: "::1", ipv4: "127.0.0.1" }.each do |mode, ip|
+        define_method :"test_resolver_#{resolver_type}_request_by_ip_#{mode}" do
+          start_test_servlet(KeepAliveServer, BindAddress: ip) do |server|
+            uri = URI("#{server.origin}/")
+            response = HTTPX.with(resolver_class: resolver_type).get(uri)
+            verify_status(response, 200)
+          end
+        end
+      end
+
       define_method :"test_resolver_#{resolver_type}_multiple_errors" do
         2.times do |i|
           session = HTTPX.plugin(SessionWithPool)
