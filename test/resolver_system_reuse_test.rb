@@ -51,7 +51,6 @@ class ResolverSystemReuseTest < Minitest::Test
     end
   end
 
-
   private
 
   def accepts_ipv4?(port)

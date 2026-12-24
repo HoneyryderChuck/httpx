@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-# TCP server which answers every request with the same canned response, and closes the connection afterwards.
 class CannedResponseServer
   def initialize(host, response)
     @server = TCPServer.new(host, 0)
