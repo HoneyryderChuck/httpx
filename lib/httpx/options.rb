@@ -85,7 +85,7 @@ module HTTPX
 
         attr_reader(optname) unless method_defined?(optname)
 
-        @options_names << optname unless @options_names.include?(optname)
+        @options_names << optname
 
         if request_option
           @request_options_names << optname
