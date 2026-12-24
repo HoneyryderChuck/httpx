@@ -53,22 +53,18 @@ module HTTPX
       @handshake_completed = false
     end
 
-    # move incompleted requests back to pending queue.
+    # A later request can time out while an earlier response is still in flight.
     def reset_requests
-      completed_idx = 0
-      @requests.each_with_index do |request, idx|
+      @requests.delete_if do |request|
         if (response = request.response)
-          if !@pipelining || response.finished?
-            completed_idx = idx + 1
-            next
-          end
+          next true if !@pipelining || response.finished?
+
           response.body.close
         end
 
         request.transition(:idle)
+        false
       end
-      # drop completed requests
-      @requests.shift(completed_idx)
       @pending.unshift(*@requests)
       @requests.clear
     end
