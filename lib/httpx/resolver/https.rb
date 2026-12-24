@@ -56,7 +56,7 @@ module HTTPX
     def closed?
       return true unless (conn = @resolver_connection)
 
-      conn.closed?
+      conn.state == :closed
     end
 
     def <<(connection)
