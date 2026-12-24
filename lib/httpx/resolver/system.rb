@@ -141,6 +141,11 @@ module HTTPX
       close_or_resolve
     end
 
+    def on_error(*)
+      super
+      @queries.clear
+    end
+
     private
 
     def transition(nextstate)
@@ -180,7 +185,7 @@ module HTTPX
         *pair, addrs = @pipe_mutex.synchronize { @ips.pop }
         if pair
           family, connection = pair
-          drop_queries(connection)
+          @queries.clear
           @connections.delete(connection)
 
           catch(:coalesced) { emit_addresses(connection, family, addrs) }
@@ -189,7 +194,7 @@ module HTTPX
         *pair, error = @pipe_mutex.synchronize { @ips.pop }
         if pair && error
           _, connection = pair
-          drop_queries(connection)
+          @queries.clear
           @connections.delete(connection)
 
           emit_resolve_error(connection, connection.peer.host, error)
@@ -201,11 +206,6 @@ module HTTPX
       resolve
     rescue Error, IOError, SystemCallError => e
       on_error(e)
-    end
-
-    # a family with no records never answers, so its query would otherwise block #resolve.
-    def drop_queries(connection)
-      @queries.delete_if { |_, conn| conn == connection }
     end
 
     def resolve(connection = nil, hostname = nil)
