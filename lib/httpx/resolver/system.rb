@@ -9,8 +9,8 @@ module HTTPX
   # Its main advantage is relying on the reference implementation for name resolution
   # across most/all OSs which deploy ruby (it's what TCPSocket also uses), its main
   # disadvantage is the inability to set timeouts / check socket for readiness events,
-  # hence why it relies on using the Timeout module, which poses a lot of problems for
-  # the selector loop, specially when network is unstable.
+  # hence why each lookup runs in a thread which signals the selector loop via a pipe, while
+  # timeouts and retries are handled by the selector, as in the native resolver.
   #
   class Resolver::System < Resolver::Resolver
     using URIExtensions
@@ -19,12 +19,6 @@ module HTTPX
                      Resolv::DNS::Requester::RequestError,
                      Resolv::DNS::EncodeError,
                      Resolv::DNS::DecodeError].freeze
-
-    DONE = 1
-    ERROR = 2
-
-    class AddrinfoTimeoutError < StandardError
-    end
 
     class << self
       def multi?
@@ -37,14 +31,10 @@ module HTTPX
     def initialize(options)
       super(0, options)
       @resolver_options = @options.resolver_options
-      resolv_options = @resolver_options.dup
-      timeouts = resolv_options.delete(:timeouts) || Resolver::RESOLVE_TIMEOUT
+      timeouts = @resolver_options[:timeouts] || Resolver::RESOLVE_TIMEOUT
       @_timeouts = Array(timeouts)
-      @timeouts = Hash.new { |tims, host| tims[host] = @_timeouts.dup }
-      resolv_options.delete(:cache)
-      @queries = []
-      @ips = []
-      @pipe_mutex = Thread::Mutex.new
+      @timeouts = []
+      @th = @connection = @timer = @pipe_read = @pipe_write = nil
       @state = :closed
     end
 
@@ -68,9 +58,6 @@ module HTTPX
 
     def force_close(*)
       close
-      @queries.clear
-      @timeouts.clear
-      @ips.clear
       super
     end
 
@@ -95,24 +82,14 @@ module HTTPX
     end
 
     def interests
-      return if @queries.empty?
+      return unless @connection
 
       :r
     end
 
-    def timeout
-      _, connection = @queries.first
+    def timeout; end
 
-      return unless connection
-
-      timeouts = @timeouts[connection.peer.host]
-
-      return if timeouts.empty?
-
-      log(level: 2) { "resolver #{FAMILY_TYPES[@record_type]}: next timeout #{timeouts.first} secs... (#{timeouts.size - 1} left)" }
-
-      timeouts.first
-    end
+    def handle_socket_timeout(interval); end
 
     def lazy_resolve(connection)
       @connections << connection
@@ -127,25 +104,6 @@ module HTTPX
       false
     end
 
-    def handle_socket_timeout(interval)
-      error = HTTPX::ResolveTimeoutError.new(interval, "timed out while waiting on select")
-      error.set_backtrace(caller)
-      @queries.each do |_, connection| # rubocop:disable Style/HashEachMethods
-        emit_resolve_error(connection, connection.peer.host, error) if @connections.delete(connection)
-      end
-
-      while (connection = @connections.shift)
-        emit_resolve_error(connection, connection.peer.host, error)
-      end
-
-      close_or_resolve
-    end
-
-    def on_error(*)
-      super
-      @queries.clear
-    end
-
     private
 
     def transition(nextstate)
@@ -153,71 +111,75 @@ module HTTPX
       when :open
         return unless @state == :closed
 
-        @timeouts.clear
-        @pipe_mutex.synchronize do
-          @pipe_read, @pipe_write = IO.pipe
-        end
+        @pipe_read, @pipe_write = IO.pipe
       when :closed
         return unless @state == :open
 
-        @pipe_mutex.synchronize do
-          @pipe_write.close
-          @pipe_read.close
-          # queries and answers which were never consumed belong to a previous round of queries
-          @queries.clear
-          @ips.clear
-        end
+        end_lookup
+        @pipe_write.close
+        @pipe_read.close
       end
       @state = nextstate
     end
 
     def consume
-      return if @connections.empty?
-
       event = @pipe_read.read_nonblock(1, exception: false)
 
       return if event == :wait_readable
 
       raise ResolveError, "socket pipe closed unexpectedly" if event.nil?
 
-      case event.unpack1("C")
-      when DONE
-        *pair, addrs = @pipe_mutex.synchronize { @ips.pop }
-        if pair
-          family, connection = pair
-          @queries.clear
-          @connections.delete(connection)
+      thread = @th
+      connection = @connection
+      # the pipe is only a wakeup, the answer belongs to the current lookup (if it's done already).
+      return unless (answer = thread[:answer])
 
-          catch(:coalesced) { emit_addresses(connection, family, addrs) }
-        end
-      when ERROR
-        *pair, error = @pipe_mutex.synchronize { @ips.pop }
-        if pair && error
-          _, connection = pair
-          @queries.clear
-          @connections.delete(connection)
+      end_lookup
+      @connections.delete(connection)
 
-          emit_resolve_error(connection, connection.peer.host, error)
-        end
+      if answer.is_a?(StandardError)
+        emit_resolve_error(connection, connection.peer.host, answer)
+      else
+        emit_addrinfos(connection, answer)
       end
 
-      return disconnect if @connections.empty?
-
-      resolve
+      close_or_resolve
     rescue Error, IOError, SystemCallError => e
       on_error(e)
     end
 
-    def resolve(connection = nil, hostname = nil)
+    def emit_addrinfos(connection, addrinfos)
+      families = connection.options.ip_families || Resolver.supported_ip_families
+      supported = addrinfos.select { |addrinfo| families.include?(addrinfo.afamily) }
+
+      # accept IPv6 even if unsupported (i.e. a loopback/link-local address in a host without IPv6 connectivity)
+      # unless explicitly set.
+      addrinfos = supported if connection.options.ip_families || !supported.empty?
+
+      return emit_resolve_error(connection) if addrinfos.empty?
+
+      # the connection tries the last address first, so IPv6 goes last.
+      ipv6, ipv4 = addrinfos.partition(&:ipv6?)
+      family = ipv6.empty? ? Socket::AF_INET : Socket::AF_INET6
+
+      catch(:coalesced) { emit_addresses(connection, family, [*ipv4, *ipv6].map(&:ip_address).uniq) }
+    end
+
+    def resolve
       @connections.shift until @connections.empty? || @connections.first.state != :closed
 
-      connection ||= @connections.first
+      connection = @connections.first
 
       raise Error, "no URI to resolve" unless connection
 
-      return unless @queries.empty?
+      return if @connection # inflight already
 
-      hostname ||= connection.peer.hostname
+      @timeouts = @_timeouts.dup
+      async_resolve(connection)
+    end
+
+    def async_resolve(connection)
+      hostname = connection.peer.hostname
       scheme = connection.origin.scheme
       log do
         "resolver: resolve IDN #{connection.peer.non_ascii_hostname} as #{hostname}"
@@ -225,76 +187,52 @@ module HTTPX
 
       transition(:open)
 
-      ip_families = connection.options.ip_families || Resolver.supported_ip_families
-
-      ip_families.each do |family|
-        @queries << [family, connection]
-      end
-      async_resolve(connection, hostname, scheme)
-      consume
-    end
-
-    def async_resolve(connection, hostname, scheme)
-      families = connection.options.ip_families || Resolver.supported_ip_families
       log { "resolver: query for #{hostname}" }
-      timeouts = @timeouts[connection.peer.host]
-      resolve_timeout = timeouts.first
 
-      Thread.start(@pipe_write) do |pipe_write|
+      thread = @th = Thread.start(@pipe_write) do |pipe_write|
         Thread.current.report_on_exception = false
-        begin
-          addrs = if resolve_timeout
-
-            Timeout.timeout(resolve_timeout, AddrinfoTimeoutError) do
-              __addrinfo_resolve(hostname, scheme)
-            end
-          else
-            __addrinfo_resolve(hostname, scheme)
-          end
-          addrs = addrs.sort { |a1, a2| a2.afamily <=> a1.afamily }.group_by(&:afamily)
-
-          # accept IPv6 even if unsupported (i.e. a loopback/link-local address in a host without IPv6 connectivity)
-          # unless explicitly set.
-          if connection.options.ip_families || addrs.keys.any? { |family| families.include?(family) }
-            addrs.select! { |family, _| families.include?(family) }
-          end
-
-          addrs.each do |family, addresses|
-            addresses.map!(&:ip_address)
-            addresses.uniq!
-            notify(pipe_write, DONE, [family, connection, addresses])
-          end
+        Thread.current[:answer] = begin
+          __addrinfo_resolve(hostname, scheme)
         rescue StandardError => e
-          if e.is_a?(AddrinfoTimeoutError)
-            timeouts.shift
-            retry unless timeouts.empty?
-            e = ResolveTimeoutError.new(resolve_timeout, e.message)
-            e.set_backtrace(e.backtrace)
-          end
-          families.each do |family|
-            notify(pipe_write, ERROR, [family, connection, e])
-          end
+          e
         end
+        pipe_write.putc(1)
+      rescue IOError
+        # the resolver was closed in the meantime.
       end
-      Thread.pass
+      @connection = connection
+
+      return unless (interval = @timeouts.shift)
+
+      @timer = @current_selector.after(interval) do
+        # a timer cancelled by another one of the same pass still fires
+        retry_or_timeout(connection, interval) if @th.equal?(thread)
+      end
     end
 
-    # hands an answer over to the main thread, unless the resolver was closed (and perhaps reopened) since
-    # the lookup which produced it was started.
-    def notify(pipe_write, event, answer)
-      @pipe_mutex.synchronize do
-        return unless pipe_write.equal?(@pipe_write) && !pipe_write.closed?
+    def retry_or_timeout(connection, interval)
+      end_lookup
 
-        @ips.unshift(answer)
-        pipe_write.putc(event)
-      end
+      return async_resolve(connection) unless @timeouts.empty?
+
+      @connections.delete(connection)
+      error = ResolveTimeoutError.new(interval, "Timed out while resolving #{connection.peer.host}")
+      emit_resolve_error(connection, connection.peer.host, error)
+      close_or_resolve
+    end
+
+    def end_lookup
+      @timer.cancel if @timer
+      # on jruby, killing a thread which answered already can close the pipe.
+      @th.kill if @th && !@th[:answer]
+      @timer = @th = @connection = nil
     end
 
     def close_or_resolve
       # drop already closed connections
       @connections.shift until @connections.empty? || @connections.first.state != :closed
 
-      if (@connections - @queries.map(&:last)).empty?
+      if @connections.empty?
         disconnect
       else
         resolve

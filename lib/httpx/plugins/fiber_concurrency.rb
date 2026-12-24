@@ -325,8 +325,8 @@ module HTTPX
         private
 
         def current_context?
-          # @type ivar @queries: Array[[ip_family, fiberConcurrencyConnection]]
-          @queries.any? { |_, conn| conn.current_context? }
+          # @type ivar @lookup: [Thread, fiberConcurrencyConnection]?
+          @connection&.current_context?
         end
       end
 
