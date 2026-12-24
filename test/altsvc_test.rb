@@ -89,18 +89,22 @@ class AltSvcTest < Minitest::Test
     assert entries.empty?
   end
 
-  # with the system resolver, the connection to the advertised alternative service has to be resolved
-  # by a resolver which already answered (and closed after) the connection to the origin.
   {
     dual_stack: [Socket::AF_INET6, Socket::AF_INET], # one of the families has no answer for 127.0.0.1
     ipv4_only: [Socket::AF_INET],
   }.each do |name, ip_families|
     define_method :"test_altsvc_connection_system_resolver_#{name}" do
-      alt_response = "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nalt"
+      alt_response = "HTTP/1.1 200 OK\r\n" \
+                     "Content-Length: 3\r\n" \
+                     "Connection: close\r\n\r\n" \
+                     "alt"
 
       start_test_servlet(CannedResponseServer, "127.0.0.1", alt_response) do |alt_server|
-        origin_response = "HTTP/1.1 301 Moved Permanently\r\nLocation: /en/\r\nAlt-Svc: h2c=\":#{alt_server.port}\"\r\n" \
-                          "Content-Length: 0\r\nConnection: close\r\n\r\n"
+        origin_response = "HTTP/1.1 301 Moved Permanently\r\n" \
+                          "Location: /en/\r\n" \
+                          "Alt-Svc: h2c=\":#{alt_server.port}\"\r\n" \
+                          "Content-Length: 0\r\n" \
+                          "Connection: close\r\n\r\n"
 
         start_test_servlet(CannedResponseServer, "127.0.0.1", origin_response) do |origin_server|
           response = HTTPX.plugin(:follow_redirects)

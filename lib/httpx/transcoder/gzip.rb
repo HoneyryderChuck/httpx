@@ -45,12 +45,11 @@ module HTTPX
       end
 
       class Inflater
-        # size of the compressed slices fed to zlib at a time when the output size is limited. The deflate
-        # format can't expand data more than ~1032:1, which bounds the output of each slice.
+        # size of the compressed slices fed to zlib at a time (when it must be done that way).
         INPUT_SLICE_SIZE = 256
 
         # Zlib::Inflate#inflate only accepts the :buffer keyword since zlib 2.0.0 (ruby 3.0).
-        INFLATE_BUFFER_KEYWORD = Gem::Version.new(Zlib::VERSION) >= Gem::Version.new("2.0.0")
+        INFLATE_BUFFER_KEYWORD = Zlib::VERSION >= "2.0.0"
 
         def initialize(bytesize)
           @inflater = Zlib::Inflate.new(Zlib::MAX_WBITS + 32)
@@ -58,7 +57,7 @@ module HTTPX
         end
 
         # inflates +chunk+. When +max_bytesize+ is given, +chunk+ is inflated in small slices, and it stops as soon as
-        # the output exceeds it (the output returned will then be bigger than +max_bytesize+, and incomplete).
+        # the output exceeds it.
         def call(chunk, max_bytesize = Float::INFINITY)
           if max_bytesize == Float::INFINITY
             buffer = @inflater.inflate(chunk)

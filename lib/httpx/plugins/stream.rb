@@ -274,7 +274,7 @@ module HTTPX
 
           return 0 if chunk.empty?
 
-          # chunks are handed over, not accumulated: the stream plugin does not enforce :max_response_body_size.
+          # the stream plugin does not enforce :max_response_body_size.
           chunk = decode_chunk(chunk, Float::INFINITY)
 
           @stream.on_chunk(chunk.dup)

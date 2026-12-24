@@ -27,10 +27,7 @@ module HTTPX
           @bytesize = bytesize
         end
 
-        # inflates +chunk+. When +max_bytesize+ is given, inflating is done in steps, and it stops as soon as
-        # the output exceeds it (the output returned will then be bigger than +max_bytesize+, and incomplete).
-        # Slicing the input would not bound the output here (brotli has no bound on its expansion ratio), so
-        # this relies on the decompressor's :output_buffer_limit option (available since brotli 0.8.0).
+        # inflates +chunk+. When +max_bytesize+ is given, it returns as soon as the output exceeds it.
         def call(chunk, max_bytesize = Float::INFINITY)
           if max_bytesize == Float::INFINITY
             buffer = @inflater.process(chunk)
