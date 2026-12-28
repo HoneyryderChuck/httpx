@@ -47,7 +47,7 @@ cache:
   when: always
 
 lint rubocop code:
-  image: "ruby:4.0"
+  image: "ruby:4.1"
   variables:
     BUNDLE_WITHOUT: test:coverage:assorted
   before_script:
@@ -55,7 +55,7 @@ lint rubocop code:
   script:
     - bundle exec rake rubocop
 lint rubocop wiki:
-  image: "ruby:4.0"
+  image: "ruby:4.1"
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
   variables:
@@ -69,7 +69,7 @@ lint rubocop wiki:
         - rubocop-md
 
       AllCops:
-        TargetRubyVersion: 4.0
+        TargetRubyVersion: 4.1
         DisabledByDefault: true
       FILE
   script:
@@ -133,15 +133,15 @@ test truffleruby:
 regression tests:
   <<: *test_settings
   script:
-    ./spec.sh ruby 4.0 regression_tests
+    ./spec.sh ruby 4.1 regression_tests
 standalone tests:
   <<: *test_settings
   script:
-    ./spec.sh ruby 4.0 standalone_tests
+    ./spec.sh ruby 4.1 standalone_tests
 # TODO: uncomment this if docker ever supports ipv6 connectivity, or CI runs
 # outside of docker
 # smoke_tests:
-#   image: "ruby:4.0"
+#   image: "ruby:4.1"
 #   variables:
 #     BUNDLE_WITHOUT: lint:assorted
 #     CI: 1
@@ -162,7 +162,7 @@ coverage:
   stage: prepare
   variables:
     BUNDLE_WITHOUT: lint:test:assorted
-  image: "ruby:4.0"
+  image: "ruby:4.1"
   script:
     - gem install simplecov --no-doc
     # this is a workaround, because simplecov doesn't support relative paths.
@@ -184,7 +184,7 @@ pages:
   stage: deploy
   needs:
     - coverage
-  image: "ruby:4.0"
+  image: "ruby:4.1"
   before_script:
     - gem install hanna-nouveau
   script:
