@@ -28,6 +28,21 @@ module Requests
       end
     end
 
+    def test_http1_pipeline_retries_earlier_request_when_later_write_times_out
+      partial = "HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\npartial"
+      with_interrupted_pipeline(2, partial) do |http, server|
+        http = http.with(timeout: { write_timeout: 0.2 })
+        get = http.build_request("GET", "/a")
+        put = http.build_request("PUT", "/b", headers: { "expect" => "100-continue" }, body: "payload")
+
+        first, second = http.request(get, put)
+
+        verify_error_response(second, HTTPX::WriteTimeoutError)
+        assert server.paths == %w[/a /b /a], "expected only the GET to be resent: #{server.paths}"
+        assert first.to_s == "OK"
+      end
+    end
+
     def test_http1_pipeline_reconnects_after_close_delimited_response
       with_interrupted_pipeline(2, "HTTP/1.1 200 OK\r\n\r\ncomplete") do |http, server|
         responses = http.request([["GET", "/a"], ["GET", "/b"], ["POST", "/c"]])

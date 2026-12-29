@@ -42,12 +42,15 @@ class PipeliningUnsupportedServer
 
   def handle(sock)
     while (headers = sock.gets("\r\n\r\n"))
-      sock.read(headers[/^Content-Length: (\d+)/i, 1].to_i)
+      expect_continue = headers.match?(/^Expect: 100-continue/i)
+      sock.read(headers[/^Content-Length: (\d+)/i, 1].to_i) unless expect_continue
       @paths << headers.split(" ", 3)[1]
       next if @paths.size < @batch_size
 
       if @paths.size == @batch_size
         sock.write(@reply)
+        # Withhold 100 Continue until the client times out and closes the socket.
+        sock.read if expect_continue
         return
       end
 
