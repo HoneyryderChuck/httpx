@@ -51,6 +51,9 @@ module HTTPX
         IPAddr.new("255.255.255.255"), # Broadcast
       ].freeze
 
+      # NAT64 local-use prefix (RFC 8215), uses RFC 6052 /48 encoding (checked at runtime).
+      NAT64_LOCAL_PREFIX = ::IPAddr.new("64:ff9b:1::/48").freeze
+
       IPV6_BLACKLIST = ([
         IPAddr.new("::1/128"), # Loopback
         IPAddr.new("100::/64"), # Discard prefix (RFC 6666)
@@ -67,7 +70,12 @@ module HTTPX
         ipv4_compatible = ipaddr.ipv4_compat.mask(96 + prefixlen)
         ipv4_mapped = ipaddr.ipv4_mapped.mask(80 + prefixlen)
 
-        [ipv4_compatible, ipv4_mapped]
+        # IPv4-translated (RFC 2765): ::ffff:0:x.x.x.x/96+n
+        ipv4_translated  = IPAddr.new("::ffff:0:#{ipaddr}").mask(96 + prefixlen)
+        # NAT64 well-known prefix (RFC 6052): 64:ff9b::x.x.x.x/96+n
+        nat64_well_known = IPAddr.new("64:ff9b::#{ipaddr}").mask(96 + prefixlen)
+
+        [ipv4_compatible, ipv4_mapped, ipv4_translated, nat64_well_known]
       end).freeze
 
       # IPv6 prefixes which embed an IPv4 address, mapped to the number of bits the embedded address is shifted by.
