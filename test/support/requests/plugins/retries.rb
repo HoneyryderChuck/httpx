@@ -258,6 +258,17 @@ module Requests
         assert retries_session.calls == 1, "expected request to be retried 1 time (was #{retries_session.calls})"
       end
 
+      def test_plugin_retries_query_can_be_retried
+        check_error = ->(response) {
+          response.is_a?(HTTPX::ErrorResponse) || response.status == 405
+        }
+        retries_session = HTTPX.plugin(RequestInspector).plugin(:retries, retry_on: check_error)
+        uri = build_uri("/get")
+        retries_response = retries_session.query(uri)
+        verify_status(retries_response, 405) # not implemented yet
+        assert retries_session.calls == 3, "expect request to be built 3 times (was #{retries_session.calls})"
+      end
+
       module RequestFailAfter100Bytes
         class BiggerThan100Bytes < HTTPX::Error; end
 

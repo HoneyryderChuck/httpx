@@ -3,21 +3,14 @@
 module HTTPX
   module Plugins
     #
-    # This plugin adds support for using the experimental QUERY HTTP method
+    # This plugin used to add support for the QUERY HTTP method, which is now supported by default
+    # (https://www.rfc-editor.org/rfc/rfc10008.html).
     #
-    # https://gitlab.com/os85/httpx/wikis/Query
+    # @deprecated
     module Query
-      module InstanceMethods
-        # sends a QUERY request for the given +uri+, using +options+ for each.
-        def query(*uri, **options)
-          request("QUERY", uri, **options)
-        end
-      end
-
-      module RequestMethods
-        # QUERY is safe and idempotent (draft-ietf-httpbis-safe-method-w-body).
-        def idempotent?
-          super || @verb == "QUERY"
+      class << self
+        def load_dependencies(*)
+          warn "DEPRECATION WARNING: the `:query` plugin is deprecated, as the QUERY method is now loaded by default."
         end
       end
     end

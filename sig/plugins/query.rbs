@@ -1,14 +1,7 @@
 module HTTPX
   module Plugins
     module Query
-      module InstanceMethods : Session
-        def query: (uri | [uri], **untyped) -> response
-                 | (_Each[uri | [uri, request_params]], **untyped) -> Array[response]
-      end
-
-      module RequestMethods : Request
-        def idempotent?: () -> bool
-      end
+      def self.load_dependencies: (*untyped) -> void
     end
   end
 end

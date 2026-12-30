@@ -15,7 +15,7 @@ module HTTPX
 
     ALLOWED_URI_SCHEMES = %w[https http].freeze
 
-    IDEMPOTENT_METHODS = %w[GET OPTIONS HEAD PUT DELETE].freeze
+    IDEMPOTENT_METHODS = %w[GET OPTIONS HEAD PUT DELETE QUERY].freeze
 
     # the upcased string HTTP verb for this request.
     attr_reader :verb

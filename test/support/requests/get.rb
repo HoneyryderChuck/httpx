@@ -151,5 +151,16 @@ module Requests
       verify_status(response, 200)
       response.close
     end
+
+    def test_query
+      uri = build_uri("/get")
+
+      response = HTTPX.query(uri)
+      verify_status(response, 405) # not implemented yet
+
+      request = response.instance_variable_get(:@request)
+      assert request.verb == "QUERY"
+      assert request.idempotent?
+    end
   end
 end

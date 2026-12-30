@@ -46,7 +46,7 @@ module HTTPX
               | (:ssrf_filter, ?options) -> Plugins::SsrfFilter::InstanceMethods
               | (:webdav, ?options) -> Plugins::WebDav::InstanceMethods
               | (:xml, ?options) -> Plugins::XML::InstanceMethods
-              | (:query, ?options) -> Plugins::Query::InstanceMethods
+              | (:query, ?options) -> Session
               | (:tracing, ?options) -> Session
               | (:hedging, ?options) -> Plugins::Hedging::InstanceMethods
               | (Symbol | Module, ?options) { (Class) -> void } -> Session

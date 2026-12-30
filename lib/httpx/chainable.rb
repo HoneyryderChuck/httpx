@@ -4,7 +4,7 @@ module HTTPX
   # Session mixin, implements most of the APIs that the users call.
   # delegates to a default session when extended.
   module Chainable
-    %w[head get post put delete trace options connect patch].each do |meth|
+    %w[head get post put delete trace options connect patch query].each do |meth|
       http_verb = meth.upcase
       class_eval(<<-MOD, __FILE__, __LINE__ + 1)
         # sends a #{http_verb} request for the given +uri+, using +options+ for each.
