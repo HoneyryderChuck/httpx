@@ -124,7 +124,6 @@ test ruby 4/1:
   <<: *zjit_matrix
   script:
     ./spec.sh ruby 4.1 tests
-  allow_failure: true
 test truffleruby:
   <<: *test_settings
   script:
