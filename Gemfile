@@ -33,7 +33,7 @@ group :test do
     gem "logging"
     gem "marcel", require: false
     gem "mimemagic", require: false
-    gem "ruby-filemagic", require: false
+    gem "ruby-filemagic", require: false if RUBY_VERSION < "4.1.0"
 
     if RUBY_VERSION >= "3.0.0"
       gem "multi_json", require: false
