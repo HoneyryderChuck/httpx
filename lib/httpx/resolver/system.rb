@@ -149,7 +149,7 @@ module HTTPX
     end
 
     def emit_addrinfos(connection, addrinfos)
-      families = connection.options.ip_families || Resolver.supported_ip_families
+      families = connection.options.ip_families || supported_ip_families
       supported = addrinfos.select { |addrinfo| families.include?(addrinfo.afamily) }
 
       # accept IPv6 even if unsupported (i.e. a loopback/link-local address in a host without IPv6 connectivity)

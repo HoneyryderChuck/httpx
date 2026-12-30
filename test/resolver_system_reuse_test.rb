@@ -218,16 +218,13 @@ class ResolverSystemReuseTest < Minitest::Test
   def test_system_resolver_tries_unsupported_family_unless_ip_families_is_set
     skip_unless_bindable("::1")
 
-    http = session_with_stubbed_system_resolver(ip_families: nil) { [IPV6] }
-    supported = Resolver.method(:supported_ip_families)
-    Resolver.define_singleton_method(:supported_ip_families) { [Socket::AF_INET] }
+    http = session_with_stubbed_system_resolver(ip_families: nil, supported_ip_families: [Socket::AF_INET]) { [IPV6] }
 
     start_test_servlet(CannedResponseServer, "::1", RESPONSE) do |server|
       response = http.get("http://a.test:#{server.port}/")
       verify_status(response, 200)
     end
   ensure
-    Resolver.define_singleton_method(:supported_ip_families, &supported) if supported
     http&.close
   end
 
@@ -296,11 +293,21 @@ class ResolverSystemReuseTest < Minitest::Test
     hosts.map { |host| "http://#{host}:#{server.port}/" }
   end
 
-  def session_with_stubbed_system_resolver(lookups = [], ip_families: DUAL_STACK, timeouts: Resolver::RESOLVE_TIMEOUT, &lookup)
+  def session_with_stubbed_system_resolver(
+    lookups = [],
+    ip_families: DUAL_STACK,
+    supported_ip_families: nil,
+    timeouts: Resolver::RESOLVE_TIMEOUT, &lookup
+  )
     resolver = Class.new(Resolver::System) do
       define_method(:__addrinfo_resolve) do |host, _scheme, *|
         lookups << host
         lookup.call(host)
+      end
+
+      if supported_ip_families
+        define_method(:supported_ip_families) { supported_ip_families }
+        private(:supported_ip_families)
       end
     end
 
