@@ -124,7 +124,6 @@ test ruby 4/1:
   <<: *zjit_matrix
   script:
     ./spec.sh ruby 4.1 tests
-  allow_failure: true
 test truffleruby:
   <<: *test_settings
   script:
@@ -137,7 +136,7 @@ regression tests:
 standalone tests:
   <<: *test_settings
   script:
-    ./spec.sh ruby 4.1 standalone_tests
+    ./spec.sh ruby 4.0 standalone_tests
 # TODO: uncomment this if docker ever supports ipv6 connectivity, or CI runs
 # outside of docker
 # smoke_tests:

@@ -66,9 +66,25 @@ module HTTPX
     private
 
     def drop_elapsed!(elapsed_time)
-      @intervals.each { |interval| interval.elapse(elapsed_time) }
+      elapsed = nil
+      # poor man's #partition where we get to keep the same object in @intervals
+      @intervals.delete_if do |interval|
+        interval.elapse(elapsed_time)
+        if interval.elapsed?
+          (elapsed ||= []) << interval
+          next(true)
+        end
+      end
 
-      @intervals.delete_if(&:elapsed?)
+      return unless elapsed
+
+      begin
+        # timers registered by the callbacks wait for the next pass
+        elapsed.delete_if(&:fire)
+      ensure
+        # a callback raised: it and the ones after it still have to fire
+        @intervals.concat(elapsed).sort! unless elapsed.empty?
+      end
     end
 
     class Timer
@@ -126,17 +142,11 @@ module HTTPX
       end
 
       def elapse(elapsed)
-        # same as elapsing
-        return 0 if @callbacks.empty?
-
         @interval -= elapsed
+      end
 
-        if @interval <= 0
-          cb = @callbacks.dup
-          cb.each(&:call)
-        end
-
-        @interval
+      def fire
+        @callbacks.dup.each(&:call)
       end
     end
     private_constant :Interval

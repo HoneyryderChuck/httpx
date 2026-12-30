@@ -95,7 +95,7 @@ module HTTPX
          # connection already has addresses and initiated/ended handshake
          !connection.io &&
          # no need to delay if not supporting dual stack / multi-homed IP
-         (connection.options.ip_families || Resolver.supported_ip_families).size > 1 &&
+         (connection.options.ip_families || supported_ip_families).size > 1 &&
          # connection URL host is already the IP (early resolve included perhaps?)
          addresses.first.to_s != connection.peer.host.to_s
         log { "resolver #{FAMILY_TYPES[RECORD_TYPES[family]]}: applying resolution delay..." }
@@ -161,6 +161,10 @@ module HTTPX
     end
 
     private
+
+    def supported_ip_families
+      Resolver.supported_ip_families
+    end
 
     def emit_resolved_connection(connection, addresses, early_resolve)
       begin

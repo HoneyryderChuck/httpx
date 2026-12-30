@@ -387,28 +387,30 @@ module FiberSchedulerTestHelpers
 
     EAGAIN = -Errno::EAGAIN::Errno
 
-    def io_read(io, buffer, length, offset)
+    # ruby 4.1 swapped the last two arguments of these hooks, from (length, offset) to (offset, length),
+    # and did the same to the matching IO::Buffer methods, so they're passed through in the order given.
+    def io_read(io, buffer, *args)
       io.nonblock = true
 
-      blocking{buffer.read(io, offset, length)}
+      blocking{buffer.read(io, *args)}
     end
 
-    def io_write(io, buffer, length, offset)
+    def io_write(io, buffer, *args)
       io.nonblock = true
 
-      blocking{buffer.write(io, offset, length)}
+      blocking{buffer.write(io, *args)}
     end
 
-    def io_pread(io, buffer, from, length, offset)
+    def io_pread(io, buffer, from, *args)
       io.nonblock = true
 
-      blocking{buffer.pread(io, from, offset, length)}
+      blocking{buffer.pread(io, from, *args)}
     end
 
-    def io_pwrite(io, buffer, from, length, offset)
+    def io_pwrite(io, buffer, from, *args)
       io.nonblock = true
 
-      blocking{buffer.pwrite(io, from, offset, length)}
+      blocking{buffer.pwrite(io, from, *args)}
     end
 
     def blocking(&block)

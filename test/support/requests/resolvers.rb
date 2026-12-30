@@ -92,7 +92,8 @@ module Requests
           # after_time = Process.clock_gettime(Process::CLOCK_MONOTONIC, :second)
           # total_time = after_time - before_time
 
-          verify_error_response(response, HTTPX::ResolveTimeoutError)
+          # the DoH request hangs, and its timeout ends the lookup as a ResolveError
+          verify_error_response(response, resolver_type == :https ? HTTPX::ResolveError : HTTPX::ResolveTimeoutError)
           # assert_in_delta 2 + 1, total_time, 12, "request didn't take as expected to retry dns queries (#{total_time} secs)"
         end
       end

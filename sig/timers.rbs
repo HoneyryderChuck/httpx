@@ -6,7 +6,7 @@ module HTTPX
     @next_interval_at: Float?
     @registered_at: Float?
 
-    def after: (interval interval_in_secs, ^() -> void) -> Timer
+    def after: (interval interval_in_secs, callback) -> Timer
              | (interval interval_in_secs) { () -> void } -> Timer
 
     def wait_interval: () -> interval?
@@ -35,6 +35,8 @@ module HTTPX
       def delete: (callback) -> void
 
       def elapse: (Numeric elapsed) -> Numeric
+
+      def fire: () -> void
 
       def elapsed?: (?Numeric elapsed_time) -> bool
 
