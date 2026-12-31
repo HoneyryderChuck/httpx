@@ -99,7 +99,7 @@ class FaradayTest < Minitest::Test
   end
 
   def test_adapter_get_send_url_encoded_params
-    assert_equal({ "name" => "zack" }, JSON.parse(get(build_path("/get"), name: "zack").body.to_s)["args"])
+    assert_equal({ "name" => "zack" }, json_body(get(build_path("/get"), name: "zack"))["args"])
   end
 
   def test_adapter_get_retrieves_the_response_headers
@@ -124,13 +124,13 @@ class FaradayTest < Minitest::Test
   end
 
   def test_adapter_post_send_url_encoded_params
-    json = JSON.parse post(build_path("/post"), name: "zack").body
+    json = json_body(post(build_path("/post"), name: "zack"))
     assert_equal({ "name" => "zack" }, json["form"])
   end
 
   def test_adapter_post_send_url_encoded_nested_params
     resp = post(build_path("/post"), "name" => { "first" => "zack" })
-    json = JSON.parse resp.body.to_s
+    json = json_body(resp)
     assert_equal({ "name[first]" => "zack" }, json["form"])
   end
 
@@ -139,13 +139,13 @@ class FaradayTest < Minitest::Test
   end
 
   def test_adapter_put_send_url_encoded_params
-    json = JSON.parse put(build_path("/put"), name: "zack").body.to_s
+    json = json_body(put(build_path("/put"), name: "zack"))
     assert_equal({ "name" => "zack" }, json["form"])
   end
 
   def test_adapter_put_send_url_encoded_nested_params
     resp = put(build_path("/put"), "name" => { "first" => "zack" })
-    json = JSON.parse resp.body.to_s
+    json = json_body(resp)
     assert_equal({ "name[first]" => "zack" }, json["form"])
   end
 
@@ -154,7 +154,7 @@ class FaradayTest < Minitest::Test
   end
 
   def test_adapter_patch_send_url_encoded_params
-    json = JSON.parse patch(build_path("/patch"), name: "zack").body.to_s
+    json = json_body(patch(build_path("/patch"), name: "zack"))
     assert_equal({ "name" => "zack" }, json["form"])
   end
 

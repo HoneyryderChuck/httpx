@@ -88,13 +88,14 @@ module ResponseHelpers
 
   # test files
 
-  def verify_uploaded_image(body, key, mime_type, skip_verify_data: false)
+  # go-httpbin returns the file contents as-is (with invalid UTF-8 replaced) and no mime type, so it can
+  # only be checked that the file was uploaded.
+  def verify_uploaded_image(body, key, _mime_type = nil, skip_verify_data: false)
     assert body.key?("files"), "there were no files uploaded"
     assert body["files"].key?(key), "there is no image in the file"
-    # checking mime-type is a bit leaky, as httpbin displays the base64-encoded data
     return if skip_verify_data
 
-    assert body["files"][key].start_with?("data:#{mime_type}"), "data was wrongly encoded (#{body["files"][key][0..64]})"
+    assert !body["files"][key].empty?, "uploaded file is empty"
   end
 
   def fixture

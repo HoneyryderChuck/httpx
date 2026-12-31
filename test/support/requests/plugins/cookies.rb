@@ -155,7 +155,7 @@ module Requests
 
       def test_plugin_cookies_jar_management
         cookie_header = lambda do |response|
-          JSON.parse(response.to_s)["headers"]
+          json_body(response)["headers"]
         end
         uri = build_uri("/headers")
 
