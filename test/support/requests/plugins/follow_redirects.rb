@@ -106,13 +106,18 @@ module Requests
       end
 
       def test_plugin_follow_redirects_relative_path
-        session = HTTPX.plugin(:follow_redirects)
-        uri = redirect_uri("../get")
+        start_test_servlet(TestServer) do |server|
+          server.mount_proc("/redirect/here") do |_req, res|
+            res.status = 302
+            res["location"] = "../get"
+          end
+          server.mount_proc("/get") { |req, res| res.body = req.path }
 
-        redirect_response = session.get(uri)
-        body = json_body(redirect_response)
-        assert body.key?("url"), "url should be set"
-        assert body["url"] == redirect_location, "url should have been the given redirection url"
+          session = HTTPX.plugin(:follow_redirects)
+          redirect_response = session.get("#{server.origin}/redirect/here")
+          verify_status(redirect_response, 200)
+          assert redirect_response.to_s == "/get", "should have been redirected to /get"
+        end
       end
 
       def test_plugin_follow_redirects_default_max_redirects

@@ -153,10 +153,14 @@ module Requests
     end
 
     def test_query
-      uri = build_uri("/get")
+      uri = build_uri("/anything")
 
-      response = HTTPX.query(uri)
-      verify_status(response, 405) # not implemented yet
+      # TODO: remove alpn_protocols when nghttpx supports proxying QUERY requests.
+      response = HTTPX.with(ssl: { alpn_protocols: %w[http/1.1] }).query(uri, json: { "q" => "this is a test" })
+      verify_status(response, 200)
+      body = json_body(response)
+      assert body["method"] == "QUERY"
+      verify_uploaded(body, "json", "q" => "this is a test")
 
       request = response.instance_variable_get(:@request)
       assert request.verb == "QUERY"

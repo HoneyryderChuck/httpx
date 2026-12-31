@@ -208,8 +208,9 @@ module Requests
         verify_status(http.get(build_uri("/get")), 200)
         http.hedge_connections.clear
 
+        # the delay ensures that the hedge is sent, while the main request (sent first) still wins.
         response, elapsed = timed do
-          http.get(build_uri("/get"))
+          http.get(build_uri("/delay/1"))
         end
 
         verify_status(response, 200)
@@ -322,7 +323,9 @@ module Requests
           pool_connections = pool.connections
           assert pool_connections.size == 1
           assert pool_connections == [main_conn]
-          assert main_conn.state == (scheme == "https://" ? :inactive : :closed)
+          # either request may win the race: an HTTP/1 connection which loses it is closed, as its
+          # request can't be cancelled otherwise.
+          assert_includes(scheme == "https://" ? %i[inactive] : %i[inactive closed], main_conn.state)
           assert_includes(%i[idle closed], hedge_conn.state)
         ensure
           http.close

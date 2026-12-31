@@ -259,24 +259,34 @@ module Requests
       end
 
       def test_plugin_retries_query_can_be_retried
-        check_error = ->(response) {
-          response.is_a?(HTTPX::ErrorResponse) || response.status == 405
-        }
-        retries_session = HTTPX.plugin(RequestInspector).plugin(:retries, retry_on: check_error)
-        uri = build_uri("/get")
-        retries_response = retries_session.query(uri)
-        verify_status(retries_response, 405) # not implemented yet
-        assert retries_session.calls == 3, "expect request to be built 3 times (was #{retries_session.calls})"
+        check_error = ->(response) { response.is_a?(HTTPX::Response) && response.status == 501 }
+        # nghttpx (which fronts httpbin) rejects QUERY requests over HTTP/2 with a 501.
+        retries_session = HTTPX.plugin(RequestInspector)
+                               .plugin(:retries, retry_on: check_error)
+                               .with(ssl: { alpn_protocols: %w[http/1.1] })
+        retries_response = retries_session.query(build_uri("/status/501"), json: { "q" => "this is a test" })
+        verify_status(retries_response, 501)
+        assert retries_session.calls == 3, "expected request to be retried 3 times (was #{retries_session.calls})"
       end
 
       module RequestFailAfter100Bytes
         class BiggerThan100Bytes < HTTPX::Error; end
 
         module ResponseBodyMethods
+          def initialize(*)
+            super
+            @failed = false
+          end
+
           def write(chunk)
             val = super
 
-            raise(BiggerThan100Bytes, "over 100 bytes") if (100..199).cover?(@length)
+            # fails once: the body is reused when the response is resumed, which may still be within range
+            # depending on the size of the chunks the server sends.
+            if !@failed && (100..199).cover?(@length)
+              @failed = true
+              raise(BiggerThan100Bytes, "over 100 bytes")
+            end
 
             val
           end
