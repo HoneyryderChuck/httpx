@@ -266,7 +266,7 @@ class FaradayTest < Minitest::Test
     end
     adapter_handler = faraday_conn.builder.handlers.last
     faraday_conn.builder.insert_before adapter_handler, Faraday::Multipart::Middleware
-    response = faraday_conn.post(build_path("/delay/4")) do |req|
+    response = faraday_conn.post(build_path("/status/405")) do |req|
       req.body = {
         image: Faraday::UploadIO.new(StringIO.new(File.read(fixture_file_path)), "image/jpeg"),
       }
