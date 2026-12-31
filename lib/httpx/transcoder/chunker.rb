@@ -6,7 +6,7 @@ module HTTPX::Transcoder
   module Chunker
     class Error < HTTPX::Error; end
 
-    CRLF = "\r\n".b
+    CRLF = "\r\n".b.freeze
 
     class Encoder
       extend Forwardable
