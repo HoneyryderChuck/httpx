@@ -81,11 +81,15 @@ module HTTPX
 
           if params["algorithm"] =~ /(.*?)(-sess)?$/
             alg = Regexp.last_match(1)
-            raise_format_error unless alg
-            algorithm = ::Digest.const_get(alg)
-            raise Error, "unknown algorithm \"#{alg}\"" unless algorithm
-
             sess = Regexp.last_match(2)
+            raise_format_error unless alg
+
+            # RFC 7616 algorithm names are hyphenated (i.e. "SHA-256"), unlike Digest constants.
+            algorithm = begin
+              ::Digest.const_get(alg.delete("-"))
+            rescue NameError
+              raise Error, "unknown algorithm \"#{alg}\""
+            end
           else
             algorithm = ::Digest::MD5
           end

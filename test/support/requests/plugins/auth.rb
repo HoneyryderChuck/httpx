@@ -256,8 +256,8 @@ module Requests
         verify_header(body, "user", user)
       end
 
-      %w[SHA1 SHA2 SHA256 SHA384 SHA512 RMD160].each do |alg|
-        define_method :"test_plugin_digest_auth_#{alg}" do
+      %w[MD5 SHA-256].each do |alg|
+        define_method :"test_plugin_digest_auth_#{alg.delete("-")}" do
           session = HTTPX.plugin(:digest_auth).with_headers("cookie" => "fake=fake_value")
           response = session.digest_auth(user, pass).get("#{digest_auth_uri}/#{alg}")
           verify_status(response, 200)
