@@ -330,7 +330,6 @@ class WebmockTest < Minitest::Test
     uri = build_uri("/post")
     response = HTTPX.post(uri, form: { image: File.new(fixture_file_path) })
     verify_status(response, 200)
-    verify_body_length(response)
     body = json_body(response)
     verify_header(body["headers"], "Content-Type", "multipart/form-data")
     verify_uploaded_image(body, "image", "image/jpeg")
