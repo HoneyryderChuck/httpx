@@ -92,6 +92,7 @@ module HTTPX
       attr_accessor :label
 
       def initialize(interval, callback)
+        @label = nil
         @interval = interval
         @callback = callback
       end

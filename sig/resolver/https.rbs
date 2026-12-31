@@ -20,7 +20,7 @@ module HTTPX
       @uri_addresses: Array[String]?
       @name: String?
       @resolver: Resolv::DNS
-      @resolver_connection: Connection
+      @resolver_connection: Connection?
 
       attr_writer pool: Pool
 

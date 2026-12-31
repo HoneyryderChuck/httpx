@@ -43,7 +43,7 @@ module HTTPX
       @_timeouts = Array(@resolver_options[:timeouts])
       @timeouts = Hash.new { |timeouts, host| timeouts[host] = @_timeouts.dup }
       @uri = URI(@resolver_options[:uri])
-      @name = @uri_addresses = nil
+      @name = @uri_addresses = @resolver_connection = nil
       @resolver = Resolv::DNS.new
       @resolver.timeouts = @_timeouts.empty? ? Resolver::RESOLVE_TIMEOUT : @_timeouts
       @resolver.lazy_initialize

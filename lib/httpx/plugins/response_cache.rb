@@ -156,6 +156,16 @@ module HTTPX
       end
 
       module RequestMethods
+        def initialize(*)
+          @response_cache_key = nil
+          super
+        end
+
+        def merge_headers(*)
+          super
+          @response_cache_key = nil
+        end
+
         # returns whether this request is cacheable as per HTTP caching rules.
         def cacheable_verb?
           CACHEABLE_VERBS.include?(@verb)
@@ -182,7 +192,7 @@ module HTTPX
 
         def initialize(*)
           super
-          @revalidated_at = nil
+          @revalidated_at = @cache_control = @vary = @date = nil
         end
 
         # eager-copies the response headers and body from {RequestMethods#cached_response}.
@@ -239,18 +249,14 @@ module HTTPX
 
         # returns the "cache-control" directives as an Array of String(s).
         def cache_control
-          return @cache_control if defined?(@cache_control)
-
-          @cache_control = begin
+          @cache_control ||= begin
             @headers["cache-control"].split(/ *, */) if @headers.key?("cache-control")
           end
         end
 
         # returns the "vary" header value as an Array of (String) headers.
         def vary
-          return @vary if defined?(@vary)
-
-          @vary = begin
+          @vary ||= begin
             @headers["vary"].split(/ *, */).map(&:downcase) if @headers.key?("vary")
           end
         end

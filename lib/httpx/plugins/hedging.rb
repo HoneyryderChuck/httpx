@@ -165,8 +165,8 @@ module HTTPX
 
         def initialize(*)
           super
+          @hedge_request = @hedge_error = nil
           @is_hedge_request = false
-          @hedge_error = nil
         end
 
         def initialize_dup(orig)
@@ -279,6 +279,7 @@ module HTTPX
 
         def initialize(*)
           super
+          @hedge_connection = nil
           @is_hedge_connection = false
         end
 

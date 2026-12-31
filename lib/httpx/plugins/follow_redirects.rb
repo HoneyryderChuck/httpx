@@ -204,7 +204,7 @@ module HTTPX
 
         def initialize(*)
           super
-          @redirect_request = nil
+          @redirect_request = @root_request = nil
           @left_origin = false
         end
 

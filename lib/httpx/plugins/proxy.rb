@@ -65,6 +65,7 @@ module HTTPX
         attr_reader :ssl
 
         def initialize(ssl: nil, uri: nil, ns: 0, scheme: nil, username: nil, password: nil, no_proxy: nil, protocol: "http/1.1", **extra)
+          @uri = @no_proxy = @authenticator = nil
           @no_proxy = Array(no_proxy) if no_proxy
           @protocol = protocol
           @uris = Array(uri)
@@ -88,7 +89,6 @@ module HTTPX
 
           return unless @uri && @username && @password
 
-          @authenticator = nil
           @scheme ||= infer_default_auth_scheme(@uri)
 
           return unless @scheme

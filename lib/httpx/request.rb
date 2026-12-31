@@ -82,6 +82,13 @@ module HTTPX
     def initialize(verb, uri, options, params = EMPTY_HASH)
       @verb    = verb.to_s.upcase
       @uri     = Utils.to_uri(uri)
+      @state = :idle
+      @connection = @response =
+        @query = @query_params =
+          @trailers = @drain_error =
+            @drainer = @peer_address =
+              @callbacks = @informational_status = @on_response_arrived = nil
+      @ping = @started = @complete = false
 
       @headers = options.headers.dup
       merge_headers(params.delete(:headers)) if params.key?(:headers)
@@ -105,11 +112,6 @@ module HTTPX
 
       raise UnsupportedSchemeError, "#{@uri}: #{@uri.scheme}: unsupported URI scheme" unless ALLOWED_URI_SCHEMES.include?(@uri.scheme)
 
-      @state = :idle
-      @connection = @response =
-        @drainer = @peer_address = @callbacks =
-                     @informational_status = @on_response_arrived = nil
-      @ping = @started = @complete = false
       @persistent = @options.persistent
       @active_timeouts = []
     end
@@ -176,7 +178,7 @@ module HTTPX
 
     # if the request contains trailer headers
     def trailers?
-      defined?(@trailers)
+      !@trailers.nil?
     end
 
     # returns an instance of HTTPX::Headers containing the trailer headers
@@ -272,14 +274,14 @@ module HTTPX
     #   session.build_request("GET", "https://search.com", params: { q: "a"}).query #=> "q=a"
     #   session.build_request("GET", "https://search.com?q=a", params: { foo: "bar"}).query #=> "q=a&foo&bar"
     def query
-      return @query if defined?(@query)
-
-      query = []
-      if (q = @query_params) && !q.empty?
-        query << Transcoder::Form.encode(q)
+      @query ||= begin
+        query = []
+        if (q = @query_params) && !q.empty?
+          query << Transcoder::Form.encode(q)
+        end
+        query << @uri.query if @uri.query
+        query.join("&")
       end
-      query << @uri.query if @uri.query
-      @query = query.join("&")
     end
 
     # consumes and returns the next available chunk of request body that can be sent

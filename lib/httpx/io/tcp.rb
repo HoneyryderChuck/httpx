@@ -17,7 +17,7 @@ module HTTPX
       @keep_open = false
       @addresses = []
       @ip_index = -1
-      @ip = @attempt_started_at = nil
+      @io = @ip = @attempt_started_at = nil
       @hostname = origin.host
       @options = options
       @fallback_protocol = @options.fallback_protocol

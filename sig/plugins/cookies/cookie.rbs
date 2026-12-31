@@ -5,23 +5,40 @@ module HTTPX
 
       MAX_LENGTH: Integer
 
-      attr_reader domain: String?
-
       attr_reader path: String
 
       attr_reader name: String
 
       attr_reader value: String?
 
+      attr_reader domain: String?
+
+      attr_reader max_age: Integer?
+
+      attr_reader secure: bool
+
+      attr_reader httponly: bool
+
+      attr_reader samesite: String?
+
       attr_reader created_at: Time
 
       @for_domain: bool
 
       @domain_name: DomainName
+      @expires: Time?
+      @max_age: Integer?
+      @secure: bool
+      @httponly: bool
+      @samesite: String?
 
-      def path=: (string) -> void
+      def path=: (string path) -> void
 
-      def domain=: (string) -> void
+      def domain=: (string domain) -> void
+
+      def expires=: (Time | string | nil val) -> void
+
+      def max_age=: (Integer | string | nil val) -> void
 
       def expires: () -> Time?
 

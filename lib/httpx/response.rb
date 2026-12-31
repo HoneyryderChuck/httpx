@@ -298,6 +298,7 @@ module HTTPX
 
     def initialize(request, error)
       @request = request
+      @response = nil
       @response = request.response if request.response.is_a?(Response)
       @error = error
       @options = request.options

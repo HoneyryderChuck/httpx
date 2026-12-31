@@ -113,7 +113,7 @@ module HTTPX
       def add(cookie, path = nil)
         warn "DEPRECATION WARNING: calling `##{__method__}` is deprecated. Use `#set` instead."
         c = cookie.dup
-        c.path = path if path && c.path == "/"
+        c.__send__(:path=, path) if path && c.path == "/"
         set(c)
       end
 

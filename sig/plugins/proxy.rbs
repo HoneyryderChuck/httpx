@@ -29,7 +29,7 @@ module HTTPX
         @ns: Integer
         @uris: Array[URI::Generic | String]
         @initial_credentials: boolish
-        @authenticator: _Authenticator
+        @authenticator: _Authenticator?
 
         def shift: () -> void
 

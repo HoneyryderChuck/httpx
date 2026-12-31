@@ -232,11 +232,6 @@ module HTTPX
           @cached_response = nil
         end
 
-        def merge_headers(*)
-          super
-          @response_cache_key = nil
-        end
-
         # returns a unique cache key as a String identifying this request
         def response_cache_key
           # @type ivar @options: cacheOptions

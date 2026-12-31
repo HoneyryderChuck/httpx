@@ -17,8 +17,8 @@ module HTTPX
       @options = self.class.default_options.merge(options)
       @persistent = @options.persistent
       @pool = @options.pool_class.new(@options.pool_options)
-      @wrapped = false
-      @closing = false
+      @wrapped = @closing = false
+      @callbacks = nil
       INSTANCES[self] = self if @persistent && @options.close_on_fork && INSTANCES
       wrap(&blk) if blk
     end

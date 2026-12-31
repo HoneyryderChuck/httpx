@@ -12,32 +12,7 @@ module HTTPX
       # least)
       MAX_LENGTH = 4096
 
-      attr_reader :domain, :path, :name, :value, :created_at
-
-      # assigns a new +path+ to this cookie.
-      def path=(path)
-        path = String(path)
-        @for_domain = false
-        @path = path.start_with?("/") ? path : "/"
-      end
-
-      # assigns a new +domain+ to this cookie.
-      def domain=(domain)
-        domain = String(domain)
-
-        if domain.start_with?(".")
-          @for_domain = true
-          domain = domain[1..-1]
-        end
-
-        return if domain.empty?
-
-        @domain_name = DomainName.new(domain)
-        # RFC 6265 5.3 5.
-        @for_domain = false if @domain_name.domain.nil? # a public suffix or IP address
-
-        @domain = @domain_name.hostname
-      end
+      attr_reader :name, :value, :max_age, :secure, :httponly, :samesite, :domain, :path, :created_at
 
       # checks whether +other+ is the same cookie, i.e. name, value, domain and path are
       # the same.
@@ -116,14 +91,19 @@ module HTTPX
 
         @name = arg
         @value = value
+        @for_domain = @secure = @httponly = false
+        @domain = @domain_name = @path = @expires = @max_age = @samesite = nil
+
         attr_hash = Hash.try_convert(attrs)
 
         attr_hash.each do |key, val|
           key = key.downcase.tr("-", "_").to_sym unless key.is_a?(Symbol)
 
           case key
-          when :domain, :path
+          when :domain, :path, :expires, :max_age
             __send__(:"#{key}=", val)
+          when :secure, :httponly
+            instance_variable_set(:"@#{key}", val ? true : false)
           else
             instance_variable_set(:"@#{key}", val)
           end
@@ -160,6 +140,50 @@ module HTTPX
         return false if @secure && uri.scheme != "https"
 
         acceptable_from_uri?(uri) && Cookie.path_match?(@path, uri.path)
+      end
+
+      protected
+
+      # assigns a new +path+ to this cookie.
+      def path=(path)
+        path = String(path)
+        @for_domain = false
+        @path = path.start_with?("/") ? path : "/"
+      end
+
+      # assigns a new +domain+ to this cookie.
+      def domain=(domain)
+        domain = String(domain)
+
+        if domain.start_with?(".")
+          @for_domain = true
+          domain = domain[1..-1]
+        end
+
+        return if domain.empty?
+
+        @domain_name = DomainName.new(domain)
+        # RFC 6265 5.3 5.
+        @for_domain = false if @domain_name.domain.nil? # a public suffix or IP address
+
+        @domain = @domain_name.hostname
+      end
+
+      def expires=(val)
+        unless val.nil? || val.is_a?(Time)
+          val = begin
+            Time.httpdate(val.to_s)
+          rescue ArgumentError
+            Time.parse(val.to_s)
+          end
+        end
+        @expires = val
+      rescue ArgumentError
+        @expires = nil
+      end
+
+      def max_age=(val)
+        @max_age = Integer(val, exception: false)
       end
 
       private

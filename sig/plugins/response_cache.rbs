@@ -48,7 +48,7 @@ module HTTPX
       end
 
       module RequestMethods : Request, Cache::RequestMethods
-        @response_cache_key: String
+        @response_cache_key: String?
 
         def cached_response: () -> responseCacheResponse?
 

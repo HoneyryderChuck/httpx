@@ -44,10 +44,14 @@ module HTTPX
     protected :ssl_session, :sibling, :read_buffer, :write_buffer
 
     def initialize(uri, options)
-      @current_session = @current_selector = @max_concurrent_requests =
-                           @parser = @sibling = @coalesced_connection = @altsvc_connection =
-                                                  @callbacks = @ping_timer = @family =
-                                                                 @io = @ssl_session = @timeout = @connected_at = @response_received_at = nil
+      @current_session = @current_selector =
+        @max_concurrent_requests = @parser =
+          @sibling = @coalesced_connection =
+            @altsvc_connection = @callbacks =
+              @ping_timer = @family =
+                @io = @ssl_session =
+                  @timeout = @current_timeout =
+                    @connected_at = @response_received_at = nil
 
       @exhausted = @cloned = @main_sibling =
                      @reset_timeout_on_call =

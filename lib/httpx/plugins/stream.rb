@@ -250,6 +250,11 @@ module HTTPX
 
       module RequestMethods
         attr_accessor :stream
+
+        def initialize(*)
+          super
+          @stream = nil
+        end
       end
 
       module ResponseMethods
