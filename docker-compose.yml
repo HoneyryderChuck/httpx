@@ -136,9 +136,10 @@ services:
           - another3
   httpbin:
     environment:
-      - DEBUG=True
-    image: citizenstig/httpbin
-    command: gunicorn --bind=0.0.0.0:8000 --workers=12 --access-logfile - --error-logfile - --log-level debug --capture-output httpbin:app
+      - PORT=8000
+      # some tests delay responses for longer than the 10s default.
+      - MAX_DURATION=60s
+    image: mccutchen/go-httpbin
 
   aws:
     image: adobe/s3mock
