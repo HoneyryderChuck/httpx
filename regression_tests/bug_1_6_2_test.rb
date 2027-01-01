@@ -22,7 +22,7 @@ class Bug_1_6_2_Test < Minitest::Test
       resolver = session.resolver
       assert resolver.tries[uri.host] == 2, "resolving #{uri.host} should have failed the first time (tries: #{resolver.tries[uri.host]})"
 
-      response = session.get(uri)
+      response = session.get(uri, headers: { "connection" => "close" })
       verify_status(response, 200)
       assert resolver.tries[uri.host] == 2,
              "#{uri.host} was cached and valid, there should have been no resolution (tries: #{resolver.tries[uri.host]})"
