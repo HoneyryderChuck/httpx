@@ -3,9 +3,9 @@
 export LANG=C.UTF-8
 export LANGUAGE=C.UTF-8
 
-export RUBY_PLATFORM=`ruby -e 'puts RUBY_PLATFORM'`
-export RUBY_ENGINE=`ruby -e 'puts RUBY_ENGINE'`
-export RUBY_VERSION=`ruby -e 'puts RUBY_VERSION'`
+export RUBY_PLATFORM=$(ruby -e 'puts RUBY_PLATFORM')
+export RUBY_ENGINE=$(ruby -e 'puts RUBY_ENGINE')
+export RUBY_VERSION=$(ruby -e 'puts RUBY_VERSION')
 
 
 install_packages() {
@@ -62,7 +62,7 @@ install_gems() {
 set_custom_ssl_certs() {
   CABUNDLEDIR=/home/test/support/ci/certs
   if [[ "$RUBY_PLATFORM" = "java" ]]; then
-    JRUBY_VERSION=`ruby -e 'puts JRUBY_VERSION'`
+    JRUBY_VERSION=$(ruby -e 'puts JRUBY_VERSION')
 
     if [[ ${JRUBY_VERSION:0:1} = "9" ]] ; then
       # jruby 9.0.0.0 ships with older version
